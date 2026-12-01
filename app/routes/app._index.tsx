@@ -1,254 +1,110 @@
-import { useEffect } from "react";
-import type {
-  ActionFunctionArgs,
-  HeadersFunction,
-  LoaderFunctionArgs,
-} from "react-router";
-import { useFetcher } from "react-router";
-import { useAppBridge } from "@shopify/app-bridge-react";
-import { authenticate } from "../shopify.server";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { data, Link, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import { authenticate } from "../shopify.server";
+import db from "../db.server";
+import { inspectMask } from "../photo-print/mask.server";
+import { numericVariant, readForm } from "../photo-print/request.server";
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-
-  return null;
+type Variant = { id: string; title: string; product: { title: string } };
+type ProductResponse = {
+  data?: { productVariants?: { nodes: Variant[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } };
+  errors?: { message: string }[];
 };
 
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
-  const color = ["Red", "Orange", "Yellow", "Green"][
-    Math.floor(Math.random() * 4)
-  ];
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { admin, session } = await authenticate.admin(request);
+  const after = new URL(request.url).searchParams.get("after");
   const response = await admin.graphql(
     `#graphql
-      mutation populateProduct($product: ProductCreateInput!) {
-        productCreate(product: $product) {
-          product {
-            id
-            title
-            handle
-            status
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  price
-                  barcode
-                  createdAt
-                }
-              }
-            }
-          }
+      query PhotoPrintVariants($after: String) {
+        productVariants(first: 50, after: $after) {
+          nodes { id title product { title } }
+          pageInfo { hasNextPage endCursor }
         }
       }`,
-    {
-      variables: {
-        product: {
-          title: `${color} Snowboard`,
-        },
-      },
-    },
+    { variables: { after } },
   );
-  const responseJson = await response.json();
+  const body: ProductResponse = await response.json();
+  if (!response.ok || body.errors?.length || !body.data?.productVariants) {
+    console.error("Could not load product variants:", body.errors);
+    throw new Response("Could not load products from Shopify.", { status: 502 });
+  }
+  const masks = await db.printMask.findMany({ where: { shop: session.shop }, select: { variantId: true } });
+  return { variants: body.data.productVariants, configured: masks.map(mask => mask.variantId), after };
+}
 
-  const product = responseJson.data!.productCreate!.product!;
-  const variantId = product.variants.edges[0]!.node!.id!;
-
-  const variantResponse = await admin.graphql(
+export async function action({ request }: ActionFunctionArgs) {
+  const { admin, session } = await authenticate.admin(request);
+  const form = await readForm(request, 8 * 1024 * 1024);
+  const variantId = numericVariant(form.get("variant"));
+  const file = form.get("mask");
+  if (!(file instanceof File) || file.size < 1 || file.size > 6 * 1024 * 1024) {
+    return data({ message: "Choose a PNG mask up to 6 MB.", ok: false }, { status: 400 });
+  }
+  const response = await admin.graphql(
     `#graphql
-    mutation shopifyReactRouterTemplateUpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants {
-          id
-          price
-          barcode
-          createdAt
-        }
-      }
-    }`,
-    {
-      variables: {
-        productId: product.id,
-        variants: [{ id: variantId, price: "100.00" }],
-      },
-    },
+      query PhotoPrintVariant($id: ID!) { productVariant(id: $id) { id } }`,
+    { variables: { id: `gid://shopify/ProductVariant/${variantId}` } },
   );
+  const result: { data?: { productVariant: { id: string } | null }; errors?: { message: string }[] } = await response.json();
+  if (!response.ok || result.errors?.length) {
+    console.error("Could not verify product variant:", result.errors);
+    return data({ message: "Could not verify the Shopify variant.", ok: false }, { status: 502 });
+  }
+  if (!result.data?.productVariant) {
+    return data({ message: "The selected variant no longer exists.", ok: false }, { status: 400 });
+  }
+  const image = Buffer.from(await file.arrayBuffer());
+  let bounds: Awaited<ReturnType<typeof inspectMask>>;
+  try {
+    bounds = await inspectMask(image);
+  } catch (error) {
+    console.error("Mask validation failed:", error);
+    return data({ message: "Use a PNG with one fully transparent rectangular opening (at least 16 × 16 pixels).", ok: false }, { status: 400 });
+  }
+  await db.printMask.upsert({
+    where: { shop_variantId: { shop: session.shop, variantId } },
+    create: { shop: session.shop, variantId, image, ...bounds },
+    update: { image, ...bounds },
+  });
+  return data({ message: "Mask saved for this variant.", ok: true });
+}
 
-  const variantResponseJson = await variantResponse.json();
-
-  return {
-    product: responseJson!.data!.productCreate!.product,
-    variant:
-      variantResponseJson!.data!.productVariantsBulkUpdate!.productVariants,
-  };
-};
-
-export default function Index() {
+export default function Masks() {
+  const { variants, configured, after } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
-
-  const shopify = useAppBridge();
-  const isLoading =
-    ["loading", "submitting"].includes(fetcher.state) &&
-    fetcher.formMethod === "POST";
-
-  useEffect(() => {
-    if (fetcher.data?.product?.id) {
-      shopify.toast.show("Product created");
-    }
-  }, [fetcher.data?.product?.id, shopify]);
-
-  const generateProduct = () => fetcher.submit({}, { method: "POST" });
-
   return (
-    <s-page heading="Shopify app template">
-      <s-button slot="primary-action" onClick={generateProduct}>
-        Generate a product
-      </s-button>
-
-      <s-section heading="Congrats on creating a new Shopify app 🎉">
-        <s-paragraph>
-          This embedded app template uses{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/tools/app-bridge"
-            target="_blank"
-          >
-            App Bridge
-          </s-link>{" "}
-          interface examples like an{" "}
-          <s-link href="/app/additional">additional page in the app nav</s-link>
-          , as well as an{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            Admin GraphQL
-          </s-link>{" "}
-          mutation demo, to provide a starting point for app development.
-        </s-paragraph>
+    <s-page heading="Photo print masks">
+      <s-section heading="Assign a mask to a variant">
+        <p>Choose a product variant and upload its PNG mask. The transparent rectangle is the print area. Repeat for each size and orientation.</p>
+        <fetcher.Form method="post" encType="multipart/form-data">
+          <p>
+            <label htmlFor="variant">Product variant</label><br />
+            <select id="variant" name="variant" required defaultValue="">
+              <option value="" disabled>Choose a variant</option>
+              {variants.nodes.map(variant => {
+                const id = variant.id.split("/").pop() || "";
+                return <option key={variant.id} value={id}>{variant.product.title} — {variant.title}{configured.includes(id) ? " (mask saved)" : ""}</option>;
+              })}
+            </select>
+          </p>
+          <p><label htmlFor="mask">Transparent PNG mask</label><br /><input id="mask" name="mask" type="file" accept="image/png" required /></p>
+          <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Save mask" : "Saving…"}</button>
+        </fetcher.Form>
+        {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
+        <p>
+          {after && <Link to="/app">First variants</Link>}
+          {after && variants.pageInfo.hasNextPage && " · "}
+          {variants.pageInfo.hasNextPage && <Link to={`/app?after=${encodeURIComponent(variants.pageInfo.endCursor || "")}`}>Next variants</Link>}
+        </p>
       </s-section>
-      <s-section heading="Get started with products">
-        <s-paragraph>
-          Generate a product with GraphQL and get the JSON output for that
-          product. Learn more about the{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"
-            target="_blank"
-          >
-            productCreate
-          </s-link>{" "}
-          mutation in our API references.
-        </s-paragraph>
-        <s-stack direction="inline" gap="base">
-          <s-button
-            onClick={generateProduct}
-            {...(isLoading ? { loading: true } : {})}
-          >
-            Generate a product
-          </s-button>
-          {fetcher.data?.product && (
-            <s-button
-              onClick={() => {
-                shopify.intents.invoke?.("edit:shopify/Product", {
-                  value: fetcher.data?.product?.id,
-                });
-              }}
-              target="_blank"
-              variant="tertiary"
-            >
-              Edit product
-            </s-button>
-          )}
-        </s-stack>
-        {fetcher.data?.product && (
-          <s-section heading="productCreate mutation">
-            <s-stack direction="block" gap="base">
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.product, null, 2)}</code>
-                </pre>
-              </s-box>
-
-              <s-heading>productVariantsBulkUpdate mutation</s-heading>
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.variant, null, 2)}</code>
-                </pre>
-              </s-box>
-            </s-stack>
-          </s-section>
-        )}
-      </s-section>
-
-      <s-section slot="aside" heading="App template specs">
-        <s-paragraph>
-          <s-text>Framework: </s-text>
-          <s-link href="https://reactrouter.com/" target="_blank">
-            React Router
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Interface: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/app-home/using-polaris-components"
-            target="_blank"
-          >
-            Polaris web components
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>API: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            GraphQL
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Database: </s-text>
-          <s-link href="https://www.prisma.io/" target="_blank">
-            Prisma
-          </s-link>
-        </s-paragraph>
-      </s-section>
-
-      <s-section slot="aside" heading="Next steps">
-        <s-unordered-list>
-          <s-list-item>
-            Build an{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/getting-started/build-app-example"
-              target="_blank"
-            >
-              example app
-            </s-link>
-          </s-list-item>
-          <s-list-item>
-            Explore Shopify&apos;s API with{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/tools/graphiql-admin-api"
-              target="_blank"
-            >
-              GraphiQL
-            </s-link>
-          </s-list-item>
-        </s-unordered-list>
+      <s-section heading="Storefront setup">
+        <p>Add the Photo print app block to your product template. Use its variant selector, price, and Add to cart button; remove the theme’s separate variant picker, price, and buy buttons on this template to avoid conflicting selections or unpersonalized orders.</p>
+        <p>Use a separate mask for every variant. Customer photos and placement previews expire after 30 days.</p>
       </s-section>
     </s-page>
   );
 }
 
-export const headers: HeadersFunction = (headersArgs) => {
-  return boundary.headers(headersArgs);
-};
+export const headers: HeadersFunction = args => boundary.headers(args);

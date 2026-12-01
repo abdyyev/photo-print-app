@@ -1,9 +1,23 @@
 # This file stores configurations for your Shopify app.
-client_id = ""
+client_id = "a11fccde7395249f1c8b44cefc9b5847"
+name = "Photo Print"
+application_url = "https://example.invalid"
+embedded = true
+
+[auth]
+redirect_urls = ["https://example.invalid/auth/callback"]
+
+[build]
+automatically_update_urls_on_dev = true
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products"
+scopes = "read_products"
+
+[app_proxy]
+url = "/proxy"
+prefix = "apps"
+subpath = "photo-print"
 
 [webhooks]
 api_version = "2026-10"
@@ -32,30 +46,3 @@ api_version = "2026-10"
   # uri = "/webhooks/shop/redact"
   # compliance_topics = ["shop/redact"]
 
-# Only receive Events when a variant's price changes and the product status is active.
-# See: https://shopify.dev/docs/apps/build/events-webhooks
-[events]
-api_version = "2026-10"
-
-  [[events.subscription]]
-  handle = "product-price-change"
-  topic = "Product"
-  actions = ["update"]
-  triggers = ["product.variants.price", "product.variants.compareAtPrice"]
-  uri = "/webhooks/products/update"
-  query = """
-  query product_variant_price_change($productId: ID!, $variantsId: ID!) {
-    product(id: $productId) {
-      id
-      title
-      status
-    }
-    productVariant(id: $variantsId) {
-      id
-      title
-      price
-      compareAtPrice
-    }
-  }
-  """
-  query_filter = "product.status:'ACTIVE'"

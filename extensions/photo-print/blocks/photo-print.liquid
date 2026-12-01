@@ -1,0 +1,74 @@
+{% if product != blank %}
+  <div
+    class="photo-print"
+    data-photo-print
+    data-proxy-path="{{ block.settings.proxy_path | escape }}"
+    data-selected-variant="{{ product.selected_or_first_available_variant.id }}"
+    {{ block.shopify_attributes }}
+  >
+    <select hidden data-variants aria-label="Available variants">
+      {% for variant in product.variants %}
+        <option
+          value="{{ variant.id }}"
+          data-options="{{ variant.options | json | escape }}"
+          data-available="{{ variant.available }}"
+          data-price="{{ variant.price | money | strip_html | escape }}"
+        >{{ variant.title | escape }}</option>
+      {% endfor %}
+    </select>
+
+    {% unless product.has_only_default_variant %}
+      {% for option in product.options_with_values %}
+        <fieldset data-option-index="{{ forloop.index0 }}">
+          <legend>{{ option.name | escape }}</legend>
+          <div class="pp-options">
+            {% for value in option.values %}
+              <label>
+                <input type="radio" name="pp-{{ block.id }}-{{ forloop.parentloop.index0 }}" value="{{ value | escape }}">
+                <span>{{ value | escape }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+    {% endunless %}
+
+    <p data-price></p>
+    <canvas data-preview width="1200" height="1200" aria-label="Preview of your photo in the print mask"></canvas>
+    <p class="pp-help">Drag the photo to move it. Drag a corner to scale, or the round handle to rotate. Scroll to zoom.</p>
+    <p class="pp-help">Uncovered areas will be blank. Use Reset position if your photo moves out of view.</p>
+    <label class="pp-label" for="pp-photo-{{ block.id }}">Choose or replace your photo</label>
+    <div class="pp-upload">
+      <input id="pp-photo-{{ block.id }}" data-photo type="file" accept="image/jpeg,image/png,image/webp">
+      <button data-remove type="button" disabled>Remove</button>
+    </div>
+    <div class="pp-slider-label"><label for="pp-zoom-{{ block.id }}">Zoom</label><output data-zoom-value>100%</output></div>
+    <input id="pp-zoom-{{ block.id }}" data-zoom type="range" min="0.1" max="4" value="1" step="0.01" disabled>
+    <div class="pp-slider-label"><label for="pp-rotation-{{ block.id }}">Rotate</label><output data-rotation-value>0°</output></div>
+    <input id="pp-rotation-{{ block.id }}" data-rotation type="range" min="-180" max="180" value="0" step="1" disabled>
+    <button class="pp-reset" data-reset type="button" disabled>Reset position</button>
+    <label class="pp-label" for="pp-quantity-{{ block.id }}">Quantity</label>
+    <input id="pp-quantity-{{ block.id }}" data-quantity type="number" min="1" max="99" value="1">
+    <button class="pp-add" data-add type="button" disabled>Add to cart</button>
+    <p class="pp-help">Your original photo and a placement preview are kept for 30 days.</p>
+    <p data-status role="status" aria-live="polite"></p>
+  </div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Photo print",
+  "target": "section",
+  "stylesheet": "photo-print.css",
+  "javascript": "photo-print.min.js",
+  "settings": [
+    {
+      "type": "text",
+      "id": "proxy_path",
+      "label": "App proxy path",
+      "default": "/apps/photo-print",
+      "info": "Change only if you customize the app proxy URL in Shopify."
+    }
+  ]
+}
+{% endschema %}

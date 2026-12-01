@@ -1,0 +1,28 @@
+.photo-print, .photo-print * { box-sizing: border-box; }
+.photo-print { max-width: 720px; margin: 1rem 0; }
+.photo-print canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; background: #fff; }
+.photo-print canvas:active { cursor: grabbing; }
+.photo-print fieldset { border: 0; padding: 0; margin: 1rem 0; }
+.photo-print legend, .photo-print .pp-label { font-weight: 600; margin-bottom: .5rem; }
+.photo-print .pp-label { display: block; margin-top: 1rem; }
+.photo-print .pp-options { display: flex; flex-wrap: wrap; gap: .5rem; }
+.photo-print .pp-options label { position: relative; }
+.photo-print .pp-options input { position: absolute; opacity: 0; }
+.photo-print .pp-options span { display: block; border: 1px solid #aebcc4; border-radius: .5rem; padding: .5rem .75rem; cursor: pointer; }
+.photo-print .pp-options input:checked + span { background: #173a4b; color: #fff; border-color: #173a4b; }
+.photo-print .pp-options input:focus-visible + span { outline: 2px solid #1169c2; outline-offset: 2px; }
+.photo-print .pp-help { color: #53636e; font-size: .9em; line-height: 1.4; }
+.photo-print .pp-upload { display: flex; align-items: center; gap: 8px; }
+.photo-print .pp-upload input { flex: 1; width: 0; min-width: 0; height: 36px; font: inherit; font-size: .875em; }
+.photo-print .pp-upload input::file-selector-button, .photo-print .pp-upload button {
+  box-sizing: border-box; height: 36px; padding: 0 10px; font: inherit; font-size: .875em;
+  color: #173a4b; background: #fff; border: 1px solid #aebcc4; border-radius: 8px; cursor: pointer;
+}
+.photo-print .pp-upload button { flex: none; }
+.photo-print .pp-slider-label { display: flex; justify-content: space-between; margin: 1rem 0 .4rem; }
+.photo-print input[type=range] { width: 100%; }
+.photo-print .pp-reset, .photo-print .pp-add { display: block; width: 100%; font: inherit; padding: .75rem; margin-top: 1rem; border-radius: .5rem; cursor: pointer; }
+.photo-print .pp-reset { color: #173a4b; background: #fff; border: 1px solid #aebcc4; }
+.photo-print .pp-add { color: #fff; background: #173a4b; border: 1px solid #173a4b; }
+.photo-print button:disabled { opacity: .5; cursor: not-allowed; }
+.photo-print [data-status] { color: #9c2020; }

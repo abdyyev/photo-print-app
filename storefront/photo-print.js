@@ -1,0 +1,368 @@
+(() => {
+  function initialize(root) {
+    if (root.dataset.initialized) return;
+    root.dataset.initialized = "true";
+    const $ = selector => root.querySelector(selector);
+    const canvas = $("[data-preview]");
+    const ctx = canvas.getContext("2d");
+    const input = $("[data-photo]");
+    const remove = $("[data-remove]");
+    const zoom = $("[data-zoom]");
+    const rotation = $("[data-rotation]");
+    const reset = $("[data-reset]");
+    const add = $("[data-add]");
+    const quantity = $("[data-quantity]");
+    const status = $("[data-status]");
+    const price = $("[data-price]");
+    const radios = [...root.querySelectorAll("[data-option-index] input")];
+    const variants = [...root.querySelectorAll("[data-variants] option")].map(option => ({
+      id: option.value,
+      options: JSON.parse(option.dataset.options),
+      available: option.dataset.available === "true",
+      price: option.dataset.price
+    }));
+    const proxy = root.dataset.proxyPath;
+    let variant = variants.find(item => item.id === root.dataset.selectedVariant) || variants[0];
+    let config = null, mask = null, photo = null, photoFile = null;
+    let offsetX = 0, offsetY = 0, drag = null, loading = false, busy = false, maskMessage = "";
+    let configRequest = 0, photoRequest = 0;
+    const placements = new Map();
+
+    function setStatus(message) { status.textContent = message; }
+    function currentMaskStatus() {
+      if (loading) return "Loading print mask…";
+      if (maskMessage) return maskMessage;
+      return variant && !variant.available ? "This variant is sold out." : "";
+    }
+    function updateControls() {
+      const editable = Boolean(photo && config && mask);
+      zoom.disabled = rotation.disabled = reset.disabled = busy || !editable;
+      input.disabled = busy;
+      remove.disabled = busy || !input.files.length;
+      quantity.disabled = busy;
+      radios.forEach(radio => { radio.disabled = busy; });
+      add.disabled = busy || loading || !editable || !variant?.available;
+      add.textContent = busy ? "Adding…" : "Add to cart";
+    }
+    function geometry() {
+      return {
+        angle: Number(rotation.value) * Math.PI / 180,
+        scale: Math.max(config.cropWidth / photo.naturalWidth, config.cropHeight / photo.naturalHeight) * Number(zoom.value)
+      };
+    }
+    function photoFrame() {
+      const { angle, scale } = geometry();
+      const centerX = config.x + config.cropWidth / 2 + offsetX;
+      const centerY = config.y + config.cropHeight / 2 + offsetY;
+      const width = photo.naturalWidth * scale, height = photo.naturalHeight * scale;
+      const unit = canvas.width / (canvas.clientWidth || canvas.width);
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const point = (x, y) => ({ x: centerX + x * cos - y * sin, y: centerY + x * sin + y * cos });
+      return {
+        centerX, centerY, unit,
+        corners: [point(-width / 2, -height / 2), point(width / 2, -height / 2),
+          point(width / 2, height / 2), point(-width / 2, height / 2)],
+        rotate: point(0, -height / 2)
+      };
+    }
+    function render(target, handles) {
+      target.clearRect(0, 0, canvas.width, canvas.height);
+      target.fillStyle = "#fff";
+      target.fillRect(0, 0, canvas.width, canvas.height);
+      if (!config || !mask) return;
+      if (photo) {
+        const { angle, scale } = geometry();
+        target.save();
+        target.translate(config.x + config.cropWidth / 2 + offsetX, config.y + config.cropHeight / 2 + offsetY);
+        target.rotate(angle);
+        target.scale(scale, scale);
+        target.drawImage(photo, -photo.naturalWidth / 2, -photo.naturalHeight / 2);
+        target.restore();
+      }
+      target.drawImage(mask, 0, 0, canvas.width, canvas.height);
+      if (!handles || !photo) return;
+      const frame = photoFrame();
+      target.save();
+      target.strokeStyle = "#e97800";
+      target.fillStyle = "#fff";
+      target.lineWidth = 2 * frame.unit;
+      target.setLineDash([6 * frame.unit, 5 * frame.unit]);
+      target.beginPath();
+      target.moveTo(frame.corners[0].x, frame.corners[0].y);
+      frame.corners.slice(1).forEach(point => target.lineTo(point.x, point.y));
+      target.closePath();
+      target.stroke();
+      target.setLineDash([]);
+      target.beginPath();
+      target.arc(frame.rotate.x, frame.rotate.y, 7 * frame.unit, 0, 2 * Math.PI);
+      target.fill();
+      target.stroke();
+      frame.corners.forEach(point => {
+        const size = 12 * frame.unit;
+        target.fillRect(point.x - size / 2, point.y - size / 2, size, size);
+        target.strokeRect(point.x - size / 2, point.y - size / 2, size, size);
+      });
+      target.restore();
+    }
+    function draw() {
+      render(ctx, true);
+      $("[data-zoom-value]").textContent = `${Math.round(Number(zoom.value) * 100)}%`;
+      $("[data-rotation-value]").textContent = `${rotation.value}°`;
+    }
+    function rememberPlacement() {
+      if (variant && photo && config) placements.set(variant.id, {
+        offsetX, offsetY, zoom: zoom.value, rotation: rotation.value
+      });
+    }
+    function restorePlacement() {
+      const saved = placements.get(variant.id) || { offsetX: 0, offsetY: 0, zoom: "1", rotation: "0" };
+      offsetX = saved.offsetX;
+      offsetY = saved.offsetY;
+      zoom.value = saved.zoom;
+      rotation.value = saved.rotation;
+      drag = null;
+    }
+    function imageFrom(url) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("Could not load the print mask."));
+        image.src = url;
+      });
+    }
+    async function selectVariant(next) {
+      rememberPlacement();
+      variant = next;
+      config = mask = null;
+      maskMessage = "";
+      const requestId = ++configRequest;
+      if (!variant) {
+        loading = false;
+        price.textContent = "";
+        maskMessage = "This combination is not available. Choose different options.";
+        setStatus(maskMessage);
+        draw();
+        updateControls();
+        return;
+      }
+      restorePlacement();
+      price.textContent = variant.price;
+      if (!/^\/(?:apps|a|tools|community)\/[a-zA-Z0-9_-]+$/.test(proxy)) {
+        loading = false;
+        maskMessage = "The print app proxy path is not configured correctly.";
+        setStatus(maskMessage);
+        draw();
+        updateControls();
+        return;
+      }
+      loading = true;
+      setStatus("Loading print mask…");
+      draw();
+      updateControls();
+      try {
+        const response = await fetch(`${proxy}/config?variant=${encodeURIComponent(variant.id)}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load the print mask.");
+        const image = await imageFrom(data.maskUrl);
+        if (requestId !== configRequest) return;
+        if (image.naturalWidth !== data.width || image.naturalHeight !== data.height) {
+          throw new Error("The print mask changed. Please select this option again.");
+        }
+        config = data;
+        mask = image;
+        canvas.width = data.width;
+        canvas.height = data.height;
+        loading = false;
+        setStatus(currentMaskStatus());
+        draw();
+        updateControls();
+      } catch (error) {
+        if (requestId !== configRequest) return;
+        console.error(error);
+        loading = false;
+        maskMessage = error instanceof Error ? error.message : "Could not load the print mask.";
+        setStatus(maskMessage);
+        draw();
+        updateControls();
+      }
+    }
+    function selectedVariant() {
+      const choices = [...root.querySelectorAll("[data-option-index]")].map(fieldset =>
+        fieldset.querySelector("input:checked")?.value
+      );
+      return choices.length ? variants.find(item => item.options.every((value, index) => value === choices[index])) : variants[0];
+    }
+    if (variant) {
+      root.querySelectorAll("[data-option-index]").forEach(fieldset => {
+        const index = Number(fieldset.dataset.optionIndex);
+        const radio = [...fieldset.querySelectorAll("input")].find(item => item.value === variant.options[index]);
+        if (radio) radio.checked = true;
+      });
+    }
+    radios.forEach(radio => radio.addEventListener("change", () => { void selectVariant(selectedVariant()); }));
+    input.addEventListener("change", () => {
+      const file = input.files[0];
+      const requestId = ++photoRequest;
+      photo = photoFile = null;
+      placements.clear();
+      offsetX = offsetY = 0;
+      zoom.value = "1";
+      rotation.value = "0";
+      drag = null;
+      draw();
+      updateControls();
+      if (!file) return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 50 * 1024 * 1024 || !file.size) {
+        setStatus("Choose a JPEG, PNG, or WebP photo up to 50 MB.");
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        URL.revokeObjectURL(url);
+        if (requestId !== photoRequest) return;
+        photo = image;
+        photoFile = file;
+        setStatus(currentMaskStatus());
+        draw();
+        updateControls();
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        if (requestId !== photoRequest) return;
+        setStatus("Could not open this photo. Please choose another.");
+        updateControls();
+      };
+      image.src = url;
+    });
+    remove.addEventListener("click", () => {
+      ++photoRequest;
+      photo = photoFile = null;
+      input.value = "";
+      placements.clear();
+      offsetX = offsetY = 0;
+      zoom.value = "1";
+      rotation.value = "0";
+      drag = null;
+      setStatus(currentMaskStatus());
+      draw();
+      updateControls();
+    });
+    [zoom, rotation].forEach(element => element.addEventListener("input", draw));
+    reset.addEventListener("click", () => {
+      offsetX = offsetY = 0;
+      zoom.value = "1";
+      rotation.value = "0";
+      draw();
+    });
+    canvas.addEventListener("pointerdown", event => {
+      if (!photo || !config || busy) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      const frame = photoFrame(), tolerance = 24 * canvas.width / rect.width;
+      const near = point => Math.hypot(x - point.x, y - point.y) <= tolerance;
+      const mode = near(frame.rotate) ? "rotate" : frame.corners.some(near) ? "scale" : "move";
+      drag = {
+        mode, x: event.clientX, y: event.clientY, centerX: frame.centerX, centerY: frame.centerY,
+        angle: Math.atan2(y - frame.centerY, x - frame.centerX),
+        rotation: Number(rotation.value), distance: Math.hypot(x - frame.centerX, y - frame.centerY),
+        zoom: Number(zoom.value)
+      };
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (!drag) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      const dx = x - drag.centerX, dy = y - drag.centerY;
+      if (drag.mode === "rotate") {
+        const degrees = drag.rotation + (Math.atan2(dy, dx) - drag.angle) * 180 / Math.PI;
+        rotation.value = Math.round(((degrees + 180) % 360 + 360) % 360 - 180);
+      } else if (drag.mode === "scale") {
+        zoom.value = Math.max(Number(zoom.min), Math.min(Number(zoom.max), drag.zoom * Math.hypot(dx, dy) / drag.distance));
+      } else {
+        offsetX += (event.clientX - drag.x) * canvas.width / rect.width;
+        offsetY += (event.clientY - drag.y) * canvas.height / rect.height;
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+      }
+      draw();
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => canvas.addEventListener(type, () => { drag = null; }));
+    canvas.addEventListener("wheel", event => {
+      if (!photo || !config || busy) return;
+      event.preventDefault();
+      const direction = Math.sign(event.deltaY);
+      if (!direction) return;
+      zoom.value = Math.max(Number(zoom.min), Math.min(Number(zoom.max), Number(zoom.value) * (direction < 0 ? 1.1 : 1 / 1.1)));
+      draw();
+    }, { passive: false });
+    window.addEventListener("resize", draw);
+
+    async function thumbnail() {
+      const clean = document.createElement("canvas");
+      clean.width = canvas.width;
+      clean.height = canvas.height;
+      render(clean.getContext("2d"), false);
+      const scale = Math.min(1, 800 / Math.max(clean.width, clean.height));
+      const thumb = document.createElement("canvas");
+      thumb.width = Math.round(clean.width * scale);
+      thumb.height = Math.round(clean.height * scale);
+      thumb.getContext("2d").drawImage(clean, 0, 0, thumb.width, thumb.height);
+      return new Promise((resolve, reject) => thumb.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error("Could not create the placement preview.")),
+        "image/jpeg", 0.85
+      ));
+    }
+    add.addEventListener("click", async () => {
+      if (!photo || !photoFile || !config || !variant?.available || busy) return;
+      const count = Number(quantity.value);
+      if (!Number.isInteger(count) || count < 1 || count > 99) {
+        setStatus("Choose a quantity between 1 and 99.");
+        return;
+      }
+      busy = true;
+      setStatus("Uploading your original photo…");
+      updateControls();
+      try {
+        const preview = await thumbnail();
+        const form = new FormData();
+        form.set("variant", variant.id);
+        form.set("maskVersion", config.updatedAt);
+        form.set("original", photoFile, photoFile.name);
+        form.set("preview", preview, "preview.jpg");
+        form.set("placement", JSON.stringify({
+          offsetX, offsetY, zoom: Number(zoom.value), rotation: Number(rotation.value),
+          naturalWidth: photo.naturalWidth, naturalHeight: photo.naturalHeight
+        }));
+        const uploadResponse = await fetch(`${proxy}/upload`, { method: "POST", body: form });
+        const uploaded = await uploadResponse.json();
+        if (!uploadResponse.ok || !uploaded.reference) throw new Error(uploaded.error || "Photo upload failed.");
+        setStatus("Adding to cart…");
+        const shopRoot = window.Shopify?.routes?.root || "/";
+        const cartResponse = await fetch(`${shopRoot}cart/add.js`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: [{ id: variant.id, quantity: count, properties: { "Print reference": uploaded.reference } }] })
+        });
+        const cart = await cartResponse.json();
+        if (!cartResponse.ok) throw new Error(cart.description || "Could not add this item to the cart. Please try again.");
+        window.location.assign(`${shopRoot}cart`);
+      } catch (error) {
+        console.error(error);
+        setStatus(error instanceof Error ? error.message : "Could not add your photo to the cart.");
+        busy = false;
+        updateControls();
+      }
+    });
+    void selectVariant(variant);
+  }
+  function initializeAll(scope) {
+    scope.querySelectorAll("[data-photo-print]").forEach(initialize);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => initializeAll(document));
+  else initializeAll(document);
+  document.addEventListener("shopify:section:load", event => initializeAll(event.target));
+})();
