@@ -27,7 +27,7 @@ Do not put API secrets or database passwords in source control or chat.
 1. In this directory, run `npm ci`.
 2. Link this code to your Shopify app using `shopify app config link`. Shopify
    CLI may create a separate configuration file. Make sure the selected config
-   includes the `read_products` scope and the `[app_proxy]` settings from
+   includes the `read_products` and `write_app_proxy` scopes and the `[app_proxy]` settings from
    `shopify.app.toml`: prefix `apps`, subpath `photo-print`, URL `/proxy`.
 3. Configure `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
    `CLOUDINARY_API_SECRET` in your local environment. Shopify CLI supplies
@@ -35,10 +35,9 @@ Do not put API secrets or database passwords in source control or chat.
 4. Run `npm run dev -- --store YOUR-STORE.myshopify.com`, then follow Shopify
    CLI's prompts to install the app on your development store.
 
-`shopify.app.toml` deliberately contains `https://example.invalid` as a
-placeholder URL. Do not deploy that placeholder configuration. Set the actual
-app URL and `/auth/callback` redirect URL in the linked Shopify configuration
-before releasing an app version.
+`shopify.app.toml` contains the Render app URL and its `/auth/callback`
+redirect URL. Update them if the service's public URL changes before releasing
+an app version.
 
 ## Deploy on Render
 

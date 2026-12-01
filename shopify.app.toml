@@ -1,18 +1,18 @@
 # This file stores configurations for your Shopify app.
 client_id = "a11fccde7395249f1c8b44cefc9b5847"
 name = "Photo Print"
-application_url = "https://example.invalid"
+application_url = "https://photo-print-app-nmk9.onrender.com"
 embedded = true
 
 [auth]
-redirect_urls = ["https://example.invalid/auth/callback"]
+redirect_urls = ["https://photo-print-app-nmk9.onrender.com/auth/callback"]
 
 [build]
 automatically_update_urls_on_dev = true
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products"
+scopes = "read_products,write_app_proxy"
 
 [app_proxy]
 url = "/proxy"
