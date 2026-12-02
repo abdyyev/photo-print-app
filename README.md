@@ -84,6 +84,9 @@ path** setting to match.
 Customers can move, rotate, scale, replace, and remove their photo. Uncovered
 parts of the print area remain blank. Placements are remembered separately for
 each variant while the page is open. Replacing the photo resets them.
+In Horizon's product media gallery, customers can switch between product images
+and the print preview; uploading a photo automatically opens the preview. If no
+compatible gallery is present, the preview stays inside the app block.
 
 ## Photo storage and limits
 

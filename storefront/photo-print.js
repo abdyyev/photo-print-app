@@ -14,6 +14,7 @@
     const quantity = $("[data-quantity]");
     const status = $("[data-status]");
     const price = $("[data-price]");
+    const previewContainer = $("[data-preview-container]");
     const radios = [...root.querySelectorAll("[data-option-index] input")];
     const variants = [...root.querySelectorAll("[data-variants] option")].map(option => ({
       id: option.value,
@@ -29,6 +30,48 @@
     const placements = new Map();
 
     function setStatus(message) { status.textContent = message; }
+    let showPrintPreview = () => {};
+    const section = root.closest(".shopify-section");
+    const gallery = section?.querySelector("media-gallery");
+    if (gallery && previewContainer && !gallery.hasAttribute("data-photo-print-gallery")) {
+      gallery.setAttribute("data-photo-print-gallery", "");
+      const switcher = document.createElement("div");
+      switcher.className = "pp-gallery-switcher";
+      switcher.setAttribute("role", "group");
+      switcher.setAttribute("aria-label", "Product image view");
+      const productButton = document.createElement("button");
+      productButton.type = "button";
+      productButton.textContent = "Product image";
+      const previewButton = document.createElement("button");
+      previewButton.type = "button";
+      previewButton.textContent = "Print preview";
+      switcher.append(productButton, previewButton);
+      previewContainer.classList.add("pp-gallery-preview");
+      gallery.before(switcher, previewContainer);
+      const setPreviewVisible = visible => {
+        gallery.classList.toggle("pp-gallery-hidden", visible);
+        previewContainer.classList.toggle("pp-gallery-hidden", !visible);
+        productButton.setAttribute("aria-pressed", String(!visible));
+        previewButton.setAttribute("aria-pressed", String(visible));
+        if (visible) draw();
+      };
+      productButton.addEventListener("click", () => setPreviewVisible(false));
+      previewButton.addEventListener("click", () => setPreviewVisible(true));
+      showPrintPreview = () => setPreviewVisible(true);
+      setPreviewVisible(false);
+      const unload = event => {
+        if (!event.target.contains(root)) return;
+        gallery.classList.remove("pp-gallery-hidden");
+        gallery.removeAttribute("data-photo-print-gallery");
+        previewContainer.classList.remove("pp-gallery-preview", "pp-gallery-hidden");
+        root.prepend(previewContainer);
+        switcher.remove();
+        document.removeEventListener("shopify:block:unload", unload);
+        document.removeEventListener("shopify:section:unload", unload);
+      };
+      document.addEventListener("shopify:block:unload", unload);
+      document.addEventListener("shopify:section:unload", unload);
+    }
     function currentMaskStatus() {
       if (loading) return "Loading print mask…";
       if (maskMessage) return maskMessage;
@@ -223,6 +266,7 @@
         if (requestId !== photoRequest) return;
         photo = image;
         photoFile = file;
+        showPrintPreview();
         setStatus(currentMaskStatus());
         draw();
         updateControls();

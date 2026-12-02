@@ -34,7 +34,9 @@
     {% endunless %}
 
     <p data-price></p>
-    <canvas data-preview width="1200" height="1200" aria-label="Preview of your photo in the print mask"></canvas>
+    <div data-preview-container>
+      <canvas data-preview width="1200" height="1200" aria-label="Preview of your photo in the print mask"></canvas>
+    </div>
     <p class="pp-help">Drag the photo to move it. Drag a corner to scale, or the round handle to rotate. Scroll to zoom.</p>
     <p class="pp-help">Uncovered areas will be blank. Use Reset position if your photo moves out of view.</p>
     <label class="pp-label" for="pp-photo-{{ block.id }}">Choose or replace your photo</label>
