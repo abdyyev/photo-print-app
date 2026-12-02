@@ -27,7 +27,7 @@ Do not put API secrets or database passwords in source control or chat.
 1. In this directory, run `npm ci`.
 2. Link this code to your Shopify app using `shopify app config link`. Shopify
    CLI may create a separate configuration file. Make sure the selected config
-   includes the `read_products`, `write_app_proxy`, and `read_customers` scopes and the `[app_proxy]` settings from
+   includes the `read_products`, `write_app_proxy`, `read_customers`, and `read_orders` scopes and the `[app_proxy]` settings from
    `shopify.app.toml`: prefix `apps`, subpath `photo-print`, URL `/proxy`.
 3. Configure `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
    `CLOUDINARY_API_SECRET` in your local environment. Shopify CLI supplies
@@ -106,6 +106,20 @@ still show the product image. Account previews use a Cloudinary link valid for
 60 seconds, issued only after checking the signed-in customer. Anyone with
 that link can view the preview until it expires. Originals are never exposed
 through these customer endpoints.
+
+## Download photos from an order
+
+Open an order in Shopify, then choose **More actions → Photo downloads**.
+The app checks the order's references against the shop's uploads and offers
+one ZIP per item containing the unchanged original and placement preview.
+The download requires authenticated staff access. Customer or variant
+mismatches are blocked. Guest, old, or otherwise unverifiable uploads require
+confirmation and manual review. A customer and variant match is not proof of
+ownership: references can be copied, so always review before printing.
+Missing, unfinished, and expired uploads cannot be downloaded. Shopify normally
+allows `read_orders` access to the most recent 60 days; photo uploads expire
+after 30 days. Release the app extension and approve the new `read_orders`
+permission, and update Render's `SCOPES` to match the app configuration.
 
 ## Photo storage and limits
 
