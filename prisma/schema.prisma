@@ -32,6 +32,7 @@ model PrintMask {
 model PrintUpload {
   id            String   @id
   shop          String
+  customerId    String?
   variantId     String
   originalId    String   @unique
   originalFormat String?

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import { inspectMask } from "../app/photo-print/mask.server.ts";
 import { numericVariant, readForm } from "../app/photo-print/request.server.ts";
+import { proxyCustomerId, accountCustomerId } from "../app/photo-print/customer-identity.ts";
 
 async function maskWithOpening(extraPixel = false) {
   const width = 64, height = 80;
@@ -42,4 +43,15 @@ test("multipart parsing preserves original bytes and enforces a size limit", asy
 test("rejects invalid variant IDs", () => {
   assert.equal(numericVariant("12345"), "12345");
   assert.throws(() => numericVariant("123 OR 1=1"), error => error instanceof Response && error.status === 400);
+});
+
+test("customer identity rejects guests, ambiguous proxy parameters, and invalid account subjects", () => {
+  const request = query => new Request(`https://example.test/proxy?${query}`);
+  assert.equal(proxyCustomerId(request("logged_in_customer_id=123")), "123");
+  assert.equal(proxyCustomerId(request("logged_in_customer_id=")), null);
+  assert.equal(proxyCustomerId(request("logged_in_customer_id=123&logged_in_customer_id=456")), null);
+  assert.equal(proxyCustomerId(request("logged_in_customer_id=abc")), null);
+  assert.equal(accountCustomerId("gid://shopify/Customer/123"), "123");
+  assert.equal(accountCustomerId("gid://shopify/Customer/123/extra"), null);
+  assert.equal(accountCustomerId(undefined), null);
 });

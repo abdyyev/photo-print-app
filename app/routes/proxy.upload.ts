@@ -6,6 +6,7 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { deletePrivate, uploadPrivate } from "../photo-print/cloudinary.server";
 import { numericVariant, readForm } from "../photo-print/request.server";
+import { proxyCustomerId } from "../photo-print/customer-identity";
 
 const DAY = 24 * 60 * 60 * 1000;
 let uploadsInFlight = 0;
@@ -45,13 +46,13 @@ export async function action({ request }: ActionFunctionArgs) {
   }
   uploadsInFlight++;
   try {
-    return await handleUpload(request, session.shop);
+    return await handleUpload(request, session.shop, proxyCustomerId(request));
   } finally {
     uploadsInFlight--;
   }
 }
 
-async function handleUpload(request: Request, shop: string) {
+async function handleUpload(request: Request, shop: string, customerId: string | null) {
   const form = await readForm(request, 54 * 1024 * 1024);
   const variantId = numericVariant(form.get("variant"));
   const mask = await db.printMask.findUnique({
@@ -103,7 +104,7 @@ async function handleUpload(request: Request, shop: string) {
     await tx.uploadAttempt.create({ data: { shop } });
     await tx.printUpload.create({
       data: {
-        id, shop, variantId, originalId, previewId,
+        id, shop, customerId, variantId, originalId, previewId,
         placement: { ...placement, mask: { ...mask, updatedAt: mask.updatedAt.toISOString() } },
         expiresAt: new Date(now.getTime() + 30 * DAY),
       },

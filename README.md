@@ -27,7 +27,7 @@ Do not put API secrets or database passwords in source control or chat.
 1. In this directory, run `npm ci`.
 2. Link this code to your Shopify app using `shopify app config link`. Shopify
    CLI may create a separate configuration file. Make sure the selected config
-   includes the `read_products` and `write_app_proxy` scopes and the `[app_proxy]` settings from
+   includes the `read_products`, `write_app_proxy`, and `read_customers` scopes and the `[app_proxy]` settings from
    `shopify.app.toml`: prefix `apps`, subpath `photo-print`, URL `/proxy`.
 3. Configure `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
    `CLOUDINARY_API_SECRET` in your local environment. Shopify CLI supplies
@@ -38,6 +38,9 @@ Do not put API secrets or database passwords in source control or chat.
 `shopify.app.toml` contains the Render app URL and its `/auth/callback`
 redirect URL. Update them if the service's public URL changes before releasing
 an app version.
+The customer account extension also uses this URL in
+`extensions/print-order-preview/src/OrderStatusBlock.jsx`; update it there if
+the Render host changes.
 
 ## Deploy on Render
 
@@ -87,6 +90,22 @@ each variant while the page is open. Replacing the photo resets them.
 In Horizon's product media gallery, customers can switch between product images
 and the print preview; uploading a photo automatically opens the preview. If no
 compatible gallery is present, the preview stays inside the app block.
+
+To show customer previews in Horizon's cart page and drawer, enable the
+**Photo print cart previews** app embed in the theme editor. Enable the
+**print-order-preview** customer account extension for the order status page.
+Shopify network access, protected customer data access, and `read_customers`
+are required for the account extension. Reauthorize the app after changing
+scopes, and set Render's `SCOPES` to match `shopify.app.toml`.
+
+Only photos uploaded while signed in are associated with that customer. Guest
+uploads and uploads made before this feature use the normal product image.
+Previews are available until the upload expires; the account preview is shown
+beneath the order item, not in place of Shopify's product image. Checkout may
+still show the product image. Account previews use a Cloudinary link valid for
+60 seconds, issued only after checking the signed-in customer. Anyone with
+that link can view the preview until it expires. Originals are never exposed
+through these customer endpoints.
 
 ## Photo storage and limits
 

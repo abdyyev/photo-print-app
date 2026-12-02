@@ -20,6 +20,8 @@ yarn.lock
 pnpm-lock.yaml
 
 /extensions/*/dist
+/extensions/*/shopify.d.ts
+/extensions/*/manifest.json
 
 # Ignore shopify files created during app dev
 .shopify/*

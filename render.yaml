@@ -14,7 +14,7 @@ services:
       - key: NPM_CONFIG_PRODUCTION
         value: "false"
       - key: SCOPES
-        value: read_products,write_app_proxy
+        value: read_products,write_app_proxy,read_customers
       - key: DATABASE_URL
         fromDatabase:
           name: photo-print-db

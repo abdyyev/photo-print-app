@@ -1,0 +1,17 @@
+<div data-photo-print-cart-preview data-proxy-path="{{ block.settings.proxy_path | escape }}"></div>
+
+{% schema %}
+{
+  "name": "Photo print cart previews",
+  "target": "body",
+  "javascript": "cart-preview.js",
+  "settings": [
+    {
+      "type": "text",
+      "id": "proxy_path",
+      "label": "App proxy path",
+      "default": "/apps/photo-print"
+    }
+  ]
+}
+{% endschema %}
