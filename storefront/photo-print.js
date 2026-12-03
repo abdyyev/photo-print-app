@@ -389,22 +389,28 @@
       element.hidden = true;
     });
     const loadingBlocker = event => {
-      if (event.target !== productForm()) return;
+      const form = productForm();
+      if (!form) return;
+      if (event.type === "click"
+        ? event.target.closest('[type="submit"]')?.form !== form
+        : event.target !== form) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       root.hidden = false;
       setStatus(loadingMessage);
     };
-    window.addEventListener("submit", loadingBlocker, true);
+    ["submit", "click"].forEach(type => window.addEventListener(type, loadingBlocker, true));
+    const removeLoadingBlocker = () => {
+      ["submit", "click"].forEach(type => window.removeEventListener(type, loadingBlocker, true));
+    };
+    const unloadEvents = ["shopify:block:unload", "shopify:section:unload"];
     const unloadWhileLoading = event => {
       if (!event.target.contains(root)) return;
-      window.removeEventListener("submit", loadingBlocker, true);
+      removeLoadingBlocker();
       hiddenPayments.forEach((hidden, element) => { element.hidden = hidden; });
-      document.removeEventListener("shopify:block:unload", unloadWhileLoading);
-      document.removeEventListener("shopify:section:unload", unloadWhileLoading);
+      unloadEvents.forEach(type => document.removeEventListener(type, unloadWhileLoading));
     };
-    document.addEventListener("shopify:block:unload", unloadWhileLoading);
-    document.addEventListener("shopify:section:unload", unloadWhileLoading);
+    unloadEvents.forEach(type => document.addEventListener(type, unloadWhileLoading));
     import(root.dataset.inlineUrl).then(({ initializeInline }) => {
       if (!root.isConnected) return;
       initializeInline({
@@ -415,9 +421,8 @@
         startVariantChange: () => { ++configRequest; loading = true; config = mask = null; updateControls(); },
         variantError: message => { loading = false; maskMessage = message; setStatus(message); updateControls(); },
       });
-      window.removeEventListener("submit", loadingBlocker, true);
-      document.removeEventListener("shopify:block:unload", unloadWhileLoading);
-      document.removeEventListener("shopify:section:unload", unloadWhileLoading);
+      removeLoadingBlocker();
+      unloadEvents.forEach(type => document.removeEventListener(type, unloadWhileLoading));
     }).catch(error => {
       console.error("Could not load photo customization:", error);
       root.hidden = false;

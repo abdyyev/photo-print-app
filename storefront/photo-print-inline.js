@@ -4,6 +4,37 @@ export function initializeInline({
 }) {
   let active = null, replaying = false, changeNumber = 0, loadError = "";
   let referenceField = null;
+  const disabledButtons = new Map();
+  function blockedMessage() {
+    if (active === null) return loadError || "Checking photo customization. Please wait.";
+    const { busy, loading, variant, config, photo, photoFile, maskMessage } = state();
+    if (busy) return "Uploading your original photo…";
+    if (loading) return "Loading print mask. Please wait.";
+    if (!variant || !config || !photo || !photoFile || !variant.available) {
+      return maskMessage || "Choose a photo and an available print option before adding to cart.";
+    }
+    return "";
+  }
+  function restoreButton(button, original) {
+    button.classList.remove("pp-inline-unavailable");
+    if (original === null) button.removeAttribute("aria-disabled");
+    else button.setAttribute("aria-disabled", original);
+    disabledButtons.delete(button);
+  }
+  function syncButtons() {
+    // Horizon owns the native disabled state; keep its stock and quantity checks intact.
+    const blocked = active !== false && Boolean(blockedMessage());
+    const buttons = productForm()?.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"], input[type="image"]') || [];
+    for (const [button, original] of disabledButtons) {
+      if (!blocked || !button.isConnected || !productForm()?.contains(button)) restoreButton(button, original);
+    }
+    if (!blocked) return;
+    for (const button of buttons) {
+      if (!disabledButtons.has(button)) disabledButtons.set(button, button.getAttribute("aria-disabled"));
+      button.classList.add("pp-inline-unavailable");
+      button.setAttribute("aria-disabled", "true");
+    }
+  }
   function hideAcceleratedCheckout() {
     section?.querySelectorAll(".shopify-payment-button").forEach(element => {
       if (!hiddenPayments.has(element)) hiddenPayments.set(element, element.hidden);
@@ -19,16 +50,12 @@ export function initializeInline({
     event.preventDefault();
     event.stopImmediatePropagation();
     root.hidden = false;
-    if (active === null) {
-      setStatus(loadError || "Checking photo customization. Please wait.");
+    const message = blockedMessage();
+    if (message) {
+      setStatus(message);
       return;
     }
-    const { busy, loading, variant, config, photo, photoFile, maskMessage } = state();
-    if (busy || loading || !variant || !config || !photo || !photoFile || !variant.available) {
-      setStatus(loading ? "Loading print mask. Please wait." :
-        maskMessage || "Choose a photo and an available print option before adding to cart.");
-      return;
-    }
+    const { variant } = state();
     const form = event.target;
     if (form.querySelector('[name="id"]')?.value !== variant.id) {
       setStatus("The selected option is still updating. Please try again.");
@@ -68,6 +95,17 @@ export function initializeInline({
       updateControls();
     }
   }
+  function onClick(event) {
+    if (replaying || active === false || !(event.target instanceof Element)) return;
+    const button = event.target.closest('button, input[type="submit"], input[type="image"]');
+    if (!button || button.form !== productForm() || !["submit", "image"].includes(button.type)) return;
+    const message = blockedMessage();
+    if (!message) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    root.hidden = false;
+    setStatus(message);
+  }
   async function onProductSelect(event) {
     if (active !== true || !section?.contains(event.target)) return;
     const request = ++changeNumber;
@@ -85,17 +123,24 @@ export function initializeInline({
     }
   }
   window.addEventListener("submit", onSubmit, true);
+  window.addEventListener("click", onClick, true);
   section?.addEventListener("shopify:product:select", onProductSelect);
-  const observer = new MutationObserver(() => { if (active !== false) hideAcceleratedCheckout(); });
-  if (section) observer.observe(section, { childList: true, subtree: true });
+  const observer = new MutationObserver(() => {
+    if (active !== false) hideAcceleratedCheckout();
+    syncButtons();
+  });
+  if (section) observer.observe(section, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
   hideAcceleratedCheckout();
+  syncButtons();
   const unload = event => {
     if (!event.target.contains(root)) return;
     window.removeEventListener("submit", onSubmit, true);
+    window.removeEventListener("click", onClick, true);
     section?.removeEventListener("shopify:product:select", onProductSelect);
     observer.disconnect();
     referenceField?.remove();
     restoreAcceleratedCheckout();
+    for (const [button, original] of disabledButtons) restoreButton(button, original);
     document.removeEventListener("shopify:block:unload", unload);
     document.removeEventListener("shopify:section:unload", unload);
   };
@@ -115,6 +160,7 @@ export function initializeInline({
       if (!active) {
         root.hidden = true;
         restoreAcceleratedCheckout();
+        syncButtons();
         return;
       }
       root.hidden = false;
@@ -127,6 +173,7 @@ export function initializeInline({
       root.hidden = false;
       loadError = error instanceof Error ? error.message : "Could not load photo customization.";
       setStatus(loadError);
+      syncButtons();
     }
   })();
 }

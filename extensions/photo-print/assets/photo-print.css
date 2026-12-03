@@ -1,5 +1,6 @@
 .photo-print, .photo-print * { box-sizing: border-box; }
 .shopify-payment-button[hidden] { display: none !important; }
+.pp-inline-unavailable { opacity: .5 !important; cursor: not-allowed !important; }
 .photo-print { max-width: 720px; margin: 1rem 0; }
 .photo-print canvas, .pp-gallery-preview canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; background: #fff; }
 .photo-print canvas:active, .pp-gallery-preview canvas:active { cursor: grabbing; }

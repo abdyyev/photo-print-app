@@ -91,7 +91,9 @@ path** setting to match.
    editor. Products using that template with at least one configured variant mask
    show the editor and use Horizon's variant selector and Add to cart button.
    Products without masks keep their ordinary purchase flow. An option without a
-   mask on a personalized product cannot be added through this form.
+   mask on a personalized product cannot be added through this form. The theme's
+   Add to cart button appears unavailable until a photo and mask are ready; it
+   remains focusable so customers can read why it is unavailable.
 
    Test on an unpublished theme before switching your store. Remove the old
    standalone Photo print block from the template being tested to avoid duplicate

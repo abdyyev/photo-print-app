@@ -64,6 +64,10 @@ function storefront({ configured = ["11"], upload } = {}) {
   };
   const form = window.document.querySelector("form");
   const captured = [];
+  const animations = [];
+  window.document.addEventListener("click", event => {
+    if (event.target.closest('button[type="submit"]')?.form === form) animations.push("animated");
+  }, true);
   window.document.addEventListener("submit", event => {
     if (event.target !== form) return;
     event.preventDefault();
@@ -75,7 +79,7 @@ function storefront({ configured = ["11"], upload } = {}) {
   window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
   const root = window.document.querySelector("[data-photo-print]");
   const payment = window.document.querySelector(".shopify-payment-button");
-  return { dom, window, root, form, payment, captured, requests };
+  return { dom, window, root, form, payment, captured, requests, animations };
 }
 
 function submit({ window, form }) {
@@ -95,6 +99,7 @@ test("native submission is blocked while the inline module loads", () => {
   try {
     submit(page);
     assert.deepEqual(page.captured, []);
+    assert.deepEqual(page.animations, []);
     assert.match(page.root.querySelector("[data-status]").textContent, /Checking photo customization/);
   } finally { page.dom.window.close(); }
 });
@@ -104,8 +109,10 @@ test("unconfigured products retain native purchase and accelerated checkout", as
   try {
     await waitFor(() => page.requests.some(url => url.includes("/variants?")) && !page.payment.hidden);
     assert.equal(page.root.hidden, true);
+    assert.equal(page.form.querySelector("button").hasAttribute("aria-disabled"), false);
     submit(page);
     assert.deepEqual(page.captured, [null]);
+    assert.deepEqual(page.animations, ["animated"]);
   } finally { page.dom.window.close(); }
 });
 
@@ -115,19 +122,47 @@ test("configured product uses the native form with a photo reference", async () 
     await waitFor(() => !page.root.hidden && page.requests.some(url => url.includes("/config?")));
     await waitFor(() => !page.root.querySelector("[data-photo]").disabled);
     assert.equal(page.payment.hidden, true);
+    const button = page.form.querySelector("button");
+    await waitFor(() => button.getAttribute("aria-disabled") === "true");
+    assert.equal(button.classList.contains("pp-inline-unavailable"), true);
     submit(page);
     assert.deepEqual(page.captured, []);
+    assert.deepEqual(page.animations, []);
     assert.match(page.root.querySelector("[data-status]").textContent, /Choose a photo/);
+    page.form.requestSubmit();
+    assert.deepEqual(page.captured, []);
     choosePhoto(page);
     await waitFor(() => !page.root.querySelector("[data-zoom]").disabled);
+    await waitFor(() => !button.hasAttribute("aria-disabled"));
     submit(page);
     await waitFor(() => page.captured.length === 1);
     assert.deepEqual(page.captured, ["photo-reference"]);
+    assert.deepEqual(page.animations, ["animated"]);
     assert.equal(page.form.querySelector('[name="properties[Print reference]"]').value, "photo-reference");
     page.root.querySelector("[data-remove]").click();
+    await waitFor(() => button.getAttribute("aria-disabled") === "true");
     submit(page);
     assert.deepEqual(page.captured, ["photo-reference"]);
+    assert.deepEqual(page.animations, ["animated"]);
     assert.match(page.root.querySelector("[data-status]").textContent, /Choose a photo/);
+  } finally { page.dom.window.close(); }
+});
+
+test("theme button replacement and native disabled state are preserved", async () => {
+  const page = storefront();
+  try {
+    await waitFor(() => !page.root.hidden && page.requests.some(url => url.includes("/config?")));
+    const oldButton = page.form.querySelector("button");
+    const button = page.window.document.createElement("button");
+    button.type = "submit";
+    button.disabled = true;
+    oldButton.replaceWith(button);
+    await waitFor(() => button.getAttribute("aria-disabled") === "true");
+    choosePhoto(page);
+    await waitFor(() => !page.root.querySelector("[data-zoom]").disabled);
+    await waitFor(() => !button.hasAttribute("aria-disabled"));
+    assert.equal(button.disabled, true);
+    assert.equal(button.classList.contains("pp-inline-unavailable"), false);
   } finally { page.dom.window.close(); }
 });
 
@@ -162,8 +197,10 @@ test("a missing mask on one variant blocks that personalized item", async () => 
     event.promise = Promise.resolve({ variant: { id: "gid://shopify/ProductVariant/12" } });
     page.form.dispatchEvent(event);
     await waitFor(() => /No mask/.test(page.root.querySelector("[data-status]").textContent));
+    await waitFor(() => page.form.querySelector("button").getAttribute("aria-disabled") === "true");
     submit(page);
     assert.deepEqual(page.captured, []);
+    assert.deepEqual(page.animations, []);
   } finally { page.dom.window.close(); }
 });
 
