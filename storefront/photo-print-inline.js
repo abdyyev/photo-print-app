@@ -84,14 +84,14 @@ export function initializeInline({
       variantError("Could not update the selected option. Please try again.");
     }
   }
-  document.addEventListener("submit", onSubmit, true);
+  window.addEventListener("submit", onSubmit, true);
   section?.addEventListener("shopify:product:select", onProductSelect);
   const observer = new MutationObserver(() => { if (active !== false) hideAcceleratedCheckout(); });
   if (section) observer.observe(section, { childList: true, subtree: true });
   hideAcceleratedCheckout();
   const unload = event => {
     if (!event.target.contains(root)) return;
-    document.removeEventListener("submit", onSubmit, true);
+    window.removeEventListener("submit", onSubmit, true);
     section?.removeEventListener("shopify:product:select", onProductSelect);
     observer.disconnect();
     referenceField?.remove();

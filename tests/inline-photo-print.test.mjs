@@ -62,18 +62,19 @@ function storefront({ configured = ["11"], upload } = {}) {
     };
     throw new Error(`Unexpected request: ${url}`);
   };
+  const form = window.document.querySelector("form");
+  const captured = [];
+  window.document.addEventListener("submit", event => {
+    if (event.target !== form) return;
+    event.preventDefault();
+    captured.push(new window.FormData(form).get("properties[Print reference]"));
+  }, true);
   window.eval(inlineSource.replace("export function initializeInline", "window.initializePhotoPrintInline = function"));
   window.loadPhotoPrintInline = async () => ({ initializeInline: window.initializePhotoPrintInline });
   window.eval(source.replace("import(root.dataset.inlineUrl)", "window.loadPhotoPrintInline()"));
   window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
   const root = window.document.querySelector("[data-photo-print]");
-  const form = window.document.querySelector("form");
   const payment = window.document.querySelector(".shopify-payment-button");
-  const captured = [];
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    captured.push(new window.FormData(form).get("properties[Print reference]"));
-  });
   return { dom, window, root, form, payment, captured, requests };
 }
 
@@ -88,6 +89,15 @@ function choosePhoto({ window, root }) {
   ] });
   input.dispatchEvent(new window.Event("change", { bubbles: true }));
 }
+
+test("native submission is blocked while the inline module loads", () => {
+  const page = storefront();
+  try {
+    submit(page);
+    assert.deepEqual(page.captured, []);
+    assert.match(page.root.querySelector("[data-status]").textContent, /Checking photo customization/);
+  } finally { page.dom.window.close(); }
+});
 
 test("unconfigured products retain native purchase and accelerated checkout", async () => {
   const page = storefront({ configured: [] });
@@ -114,6 +124,10 @@ test("configured product uses the native form with a photo reference", async () 
     await waitFor(() => page.captured.length === 1);
     assert.deepEqual(page.captured, ["photo-reference"]);
     assert.equal(page.form.querySelector('[name="properties[Print reference]"]').value, "photo-reference");
+    page.root.querySelector("[data-remove]").click();
+    submit(page);
+    assert.deepEqual(page.captured, ["photo-reference"]);
+    assert.match(page.root.querySelector("[data-status]").textContent, /Choose a photo/);
   } finally { page.dom.window.close(); }
 });
 

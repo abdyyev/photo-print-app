@@ -395,10 +395,10 @@
       root.hidden = false;
       setStatus(loadingMessage);
     };
-    document.addEventListener("submit", loadingBlocker, true);
+    window.addEventListener("submit", loadingBlocker, true);
     const unloadWhileLoading = event => {
       if (!event.target.contains(root)) return;
-      document.removeEventListener("submit", loadingBlocker, true);
+      window.removeEventListener("submit", loadingBlocker, true);
       hiddenPayments.forEach((hidden, element) => { element.hidden = hidden; });
       document.removeEventListener("shopify:block:unload", unloadWhileLoading);
       document.removeEventListener("shopify:section:unload", unloadWhileLoading);
@@ -415,7 +415,7 @@
         startVariantChange: () => { ++configRequest; loading = true; config = mask = null; updateControls(); },
         variantError: message => { loading = false; maskMessage = message; setStatus(message); updateControls(); },
       });
-      document.removeEventListener("submit", loadingBlocker, true);
+      window.removeEventListener("submit", loadingBlocker, true);
       document.removeEventListener("shopify:block:unload", unloadWhileLoading);
       document.removeEventListener("shopify:section:unload", unloadWhileLoading);
     }).catch(error => {
