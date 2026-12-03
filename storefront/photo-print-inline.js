@@ -31,14 +31,14 @@ export function initializeInline({
     if (!blocked) return;
     for (const button of buttons) {
       if (!disabledButtons.has(button)) disabledButtons.set(button, button.getAttribute("aria-disabled"));
-      button.classList.add("pp-inline-unavailable");
-      button.setAttribute("aria-disabled", "true");
+      if (!button.classList.contains("pp-inline-unavailable")) button.classList.add("pp-inline-unavailable");
+      if (button.getAttribute("aria-disabled") !== "true") button.setAttribute("aria-disabled", "true");
     }
   }
   function hideAcceleratedCheckout() {
     section?.querySelectorAll(".shopify-payment-button").forEach(element => {
       if (!hiddenPayments.has(element)) hiddenPayments.set(element, element.hidden);
-      element.hidden = true;
+      if (!element.hidden) element.hidden = true;
     });
   }
   function restoreAcceleratedCheckout() {
@@ -129,7 +129,7 @@ export function initializeInline({
     if (active !== false) hideAcceleratedCheckout();
     syncButtons();
   });
-  if (section) observer.observe(section, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  if (section) observer.observe(section, { childList: true, subtree: true });
   hideAcceleratedCheckout();
   syncButtons();
   const unload = event => {
@@ -176,4 +176,5 @@ export function initializeInline({
       syncButtons();
     }
   })();
+  return syncButtons;
 }

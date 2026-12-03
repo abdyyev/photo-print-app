@@ -28,6 +28,7 @@
     let config = null, mask = null, photo = null, photoFile = null;
     let offsetX = 0, offsetY = 0, drag = null, loading = false, busy = false, maskMessage = "";
     let configRequest = 0, photoRequest = 0;
+    let syncInline = () => {};
     const placements = new Map();
 
     function setStatus(message) { status.textContent = message; }
@@ -58,6 +59,7 @@
         add.disabled = busy || loading || !editable || !variant?.available;
         add.textContent = busy ? "Adding…" : "Add to cart";
       }
+      syncInline();
     }
     function geometry() {
       return {
@@ -413,7 +415,7 @@
     unloadEvents.forEach(type => document.addEventListener(type, unloadWhileLoading));
     import(root.dataset.inlineUrl).then(({ initializeInline }) => {
       if (!root.isConnected) return;
-      initializeInline({
+      syncInline = initializeInline({
         root, section, variants, proxy, productForm, selectVariant, setupGallery, setStatus, hiddenPayments,
         uploadPhoto, updateControls,
         state: () => ({ busy, loading, variant, config, photo, photoFile, maskMessage }),

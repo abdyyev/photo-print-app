@@ -166,6 +166,30 @@ test("theme button replacement and native disabled state are preserved", async (
   } finally { page.dom.window.close(); }
 });
 
+test("theme reactions to button attributes do not cause repeated mutations", async () => {
+  const page = storefront();
+  try {
+    await waitFor(() => !page.root.hidden && page.requests.some(url => url.includes("/config?")));
+    choosePhoto(page);
+    await waitFor(() => !page.root.querySelector("[data-zoom]").disabled);
+    const button = page.form.querySelector("button");
+    await waitFor(() => !button.hasAttribute("aria-disabled"));
+    let changes = 0;
+    const observer = new page.window.MutationObserver(() => {
+      changes++;
+      page.form.appendChild(page.window.document.createElement("span"));
+      if (changes > 5) observer.disconnect();
+    });
+    observer.observe(button, { attributes: true, attributeFilter: ["aria-disabled"] });
+    page.root.querySelector("[data-remove]").click();
+    await waitFor(() => changes > 0);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    observer.disconnect();
+    assert.equal(changes, 1);
+    assert.equal(button.getAttribute("aria-disabled"), "true");
+  } finally { page.dom.window.close(); }
+});
+
 test("variant changes during upload prevent adding a wrong reference", async () => {
   let resolveUpload;
   const page = storefront({ configured: ["11", "12"], upload: () => new Promise(resolve => { resolveUpload = resolve; }) });
