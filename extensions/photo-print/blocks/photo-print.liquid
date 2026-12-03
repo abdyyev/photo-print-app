@@ -4,6 +4,10 @@
     data-photo-print
     data-proxy-path="{{ block.settings.proxy_path | escape }}"
     data-selected-variant="{{ product.selected_or_first_available_variant.id }}"
+    data-mode="{{ block.settings.mode | escape }}"
+    data-gallery-url="{{ 'photo-print-gallery.min.js' | asset_url }}"
+    {% if block.settings.mode == 'inline' %}data-inline-url="{{ 'photo-print-inline.min.js' | asset_url }}"{% endif %}
+    {% if block.settings.mode == 'inline' %}hidden{% endif %}
     {{ block.shopify_attributes }}
   >
     <select hidden data-variants aria-label="Available variants">
@@ -17,7 +21,7 @@
       {% endfor %}
     </select>
 
-    {% unless product.has_only_default_variant %}
+    {% unless product.has_only_default_variant or block.settings.mode == 'inline' %}
       {% for option in product.options_with_values %}
         <fieldset data-option-index="{{ forloop.index0 }}">
           <legend>{{ option.name | escape }}</legend>
@@ -33,7 +37,7 @@
       {% endfor %}
     {% endunless %}
 
-    <p data-price></p>
+    <p data-price {% if block.settings.mode == 'inline' %}hidden{% endif %}></p>
     <div data-preview-container>
       <canvas data-preview width="1200" height="1200" aria-label="Preview of your photo in the print mask"></canvas>
     </div>
@@ -49,9 +53,11 @@
     <div class="pp-slider-label"><label for="pp-rotation-{{ block.id }}">Rotate</label><output data-rotation-value>0°</output></div>
     <input id="pp-rotation-{{ block.id }}" data-rotation type="range" min="-180" max="180" value="0" step="1" disabled>
     <button class="pp-reset" data-reset type="button" disabled>Reset position</button>
-    <label class="pp-label" for="pp-quantity-{{ block.id }}">Quantity</label>
-    <input id="pp-quantity-{{ block.id }}" data-quantity type="number" min="1" max="99" value="1">
-    <button class="pp-add" data-add type="button" disabled>Add to cart</button>
+    {% if block.settings.mode == 'standalone' %}
+      <label class="pp-label" for="pp-quantity-{{ block.id }}">Quantity</label>
+      <input id="pp-quantity-{{ block.id }}" data-quantity type="number" min="1" max="99" value="1">
+      <button class="pp-add" data-add type="button" disabled>Add to cart</button>
+    {% endif %}
     <p class="pp-help">Your original photo and a placement preview are kept for 30 days.</p>
     <p data-status role="status" aria-live="polite"></p>
   </div>
@@ -64,6 +70,16 @@
   "stylesheet": "photo-print.css",
   "javascript": "photo-print.min.js",
   "settings": [
+    {
+      "type": "select",
+      "id": "mode",
+      "label": "Product purchase controls",
+      "options": [
+        { "value": "standalone", "label": "Photo Print controls" },
+        { "value": "inline", "label": "Theme controls (Horizon)" }
+      ],
+      "default": "standalone"
+    },
     {
       "type": "text",
       "id": "proxy_path",

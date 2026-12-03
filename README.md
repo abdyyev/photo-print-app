@@ -84,6 +84,23 @@ path** setting to match.
    actual theme. The selector supports up to 250 variants per product and does
    not support Shopify combined listings.
 
+   ### Optional: shared Horizon product template
+
+   The Photo print block also has an opt-in **Theme controls (Horizon)** mode.
+   Add it once to a shared product template and select this mode in the theme
+   editor. Products using that template with at least one configured variant mask
+   show the editor and use Horizon's variant selector and Add to cart button.
+   Products without masks keep their ordinary purchase flow. An option without a
+   mask on a personalized product cannot be added through this form.
+
+   Test on an unpublished theme before switching your store. Remove the old
+   standalone Photo print block from the template being tested to avoid duplicate
+   editors. The mode temporarily hides accelerated checkout for personalized
+   products; disable sticky buy buttons and quick-add for personalized products.
+   It does not enforce personalization on direct cart links or other templates.
+   The existing standalone mode remains the default. Combined listings and more
+   than 250 variants are not supported.
+
 Customers can move, rotate, scale, replace, and remove their photo. Uncovered
 parts of the print area remain blank. Placements are remembered separately for
 each variant while the page is open. Replacing the photo resets them.

@@ -23,6 +23,7 @@
       price: option.dataset.price
     }));
     const proxy = root.dataset.proxyPath;
+    const inline = root.dataset.mode === "inline";
     let variant = variants.find(item => item.id === root.dataset.selectedVariant) || variants[0];
     let config = null, mask = null, photo = null, photoFile = null;
     let offsetX = 0, offsetY = 0, drag = null, loading = false, busy = false, maskMessage = "";
@@ -32,46 +33,15 @@
     function setStatus(message) { status.textContent = message; }
     let showPrintPreview = () => {};
     const section = root.closest(".shopify-section");
-    const gallery = section?.querySelector("media-gallery");
-    if (gallery && previewContainer && !gallery.hasAttribute("data-photo-print-gallery")) {
-      gallery.setAttribute("data-photo-print-gallery", "");
-      const switcher = document.createElement("div");
-      switcher.className = "pp-gallery-switcher";
-      switcher.setAttribute("role", "group");
-      switcher.setAttribute("aria-label", "Product image view");
-      const productButton = document.createElement("button");
-      productButton.type = "button";
-      productButton.textContent = "Product image";
-      const previewButton = document.createElement("button");
-      previewButton.type = "button";
-      previewButton.textContent = "Print preview";
-      switcher.append(productButton, previewButton);
-      previewContainer.classList.add("pp-gallery-preview");
-      gallery.before(switcher, previewContainer);
-      const setPreviewVisible = visible => {
-        gallery.classList.toggle("pp-gallery-hidden", visible);
-        previewContainer.classList.toggle("pp-gallery-hidden", !visible);
-        productButton.setAttribute("aria-pressed", String(!visible));
-        previewButton.setAttribute("aria-pressed", String(visible));
-        if (visible) draw();
-      };
-      productButton.addEventListener("click", () => setPreviewVisible(false));
-      previewButton.addEventListener("click", () => setPreviewVisible(true));
-      showPrintPreview = () => setPreviewVisible(true);
-      setPreviewVisible(false);
-      const unload = event => {
-        if (!event.target.contains(root)) return;
-        gallery.classList.remove("pp-gallery-hidden");
-        gallery.removeAttribute("data-photo-print-gallery");
-        previewContainer.classList.remove("pp-gallery-preview", "pp-gallery-hidden");
-        root.prepend(previewContainer);
-        switcher.remove();
-        document.removeEventListener("shopify:block:unload", unload);
-        document.removeEventListener("shopify:section:unload", unload);
-      };
-      document.addEventListener("shopify:block:unload", unload);
-      document.addEventListener("shopify:section:unload", unload);
+    function setupGallery() {
+      if (!section?.querySelector("media-gallery")) return;
+      import(root.dataset.galleryUrl).then(({ initializeGallery }) => {
+        if (!root.isConnected) return;
+        showPrintPreview = initializeGallery(root, section, previewContainer, draw);
+        if (photo) showPrintPreview();
+      }).catch(error => console.error("Gallery preview failed:", error));
     }
+    if (!inline) setupGallery();
     function currentMaskStatus() {
       if (loading) return "Loading print mask…";
       if (maskMessage) return maskMessage;
@@ -82,10 +52,12 @@
       zoom.disabled = rotation.disabled = reset.disabled = busy || !editable;
       input.disabled = busy;
       remove.disabled = busy || !input.files.length;
-      quantity.disabled = busy;
+      if (quantity) quantity.disabled = busy;
       radios.forEach(radio => { radio.disabled = busy; });
-      add.disabled = busy || loading || !editable || !variant?.available;
-      add.textContent = busy ? "Adding…" : "Add to cart";
+      if (add) {
+        add.disabled = busy || loading || !editable || !variant?.available;
+        add.textContent = busy ? "Adding…" : "Add to cart";
+      }
     }
     function geometry() {
       return {
@@ -182,7 +154,7 @@
       if (!variant) {
         loading = false;
         price.textContent = "";
-        maskMessage = "This combination is not available. Choose different options.";
+        maskMessage = "Choose an available option.";
         setStatus(maskMessage);
         draw();
         updateControls();
@@ -192,7 +164,7 @@
       price.textContent = variant.price;
       if (!/^\/(?:apps|a|tools|community)\/[a-zA-Z0-9_-]+$/.test(proxy)) {
         loading = false;
-        maskMessage = "The print app proxy path is not configured correctly.";
+        maskMessage = "Invalid print app proxy path.";
         setStatus(maskMessage);
         draw();
         updateControls();
@@ -209,7 +181,7 @@
         const image = await imageFrom(data.maskUrl);
         if (requestId !== configRequest) return;
         if (image.naturalWidth !== data.width || image.naturalHeight !== data.height) {
-          throw new Error("The print mask changed. Please select this option again.");
+          throw new Error("Print mask changed. Select the option again.");
         }
         config = data;
         mask = image;
@@ -360,7 +332,23 @@
         "image/jpeg", 0.85
       ));
     }
-    add.addEventListener("click", async () => {
+    async function uploadPhoto() {
+      const preview = await thumbnail();
+      const form = new FormData();
+      form.set("variant", variant.id);
+      form.set("maskVersion", config.updatedAt);
+      form.set("original", photoFile, photoFile.name);
+      form.set("preview", preview, "preview.jpg");
+      form.set("placement", JSON.stringify({
+        offsetX, offsetY, zoom: Number(zoom.value), rotation: Number(rotation.value),
+        naturalWidth: photo.naturalWidth, naturalHeight: photo.naturalHeight
+      }));
+      const uploadResponse = await fetch(`${proxy}/upload`, { method: "POST", body: form });
+      const uploaded = await uploadResponse.json();
+      if (!uploadResponse.ok || !uploaded.reference) throw new Error(uploaded.error || "Photo upload failed.");
+      return uploaded.reference;
+    }
+    add?.addEventListener("click", async () => {
       if (!photo || !photoFile || !config || !variant?.available || busy) return;
       const count = Number(quantity.value);
       if (!Number.isInteger(count) || count < 1 || count > 99) {
@@ -371,25 +359,13 @@
       setStatus("Uploading your original photo…");
       updateControls();
       try {
-        const preview = await thumbnail();
-        const form = new FormData();
-        form.set("variant", variant.id);
-        form.set("maskVersion", config.updatedAt);
-        form.set("original", photoFile, photoFile.name);
-        form.set("preview", preview, "preview.jpg");
-        form.set("placement", JSON.stringify({
-          offsetX, offsetY, zoom: Number(zoom.value), rotation: Number(rotation.value),
-          naturalWidth: photo.naturalWidth, naturalHeight: photo.naturalHeight
-        }));
-        const uploadResponse = await fetch(`${proxy}/upload`, { method: "POST", body: form });
-        const uploaded = await uploadResponse.json();
-        if (!uploadResponse.ok || !uploaded.reference) throw new Error(uploaded.error || "Photo upload failed.");
+        const reference = await uploadPhoto();
         setStatus("Adding to cart…");
         const shopRoot = window.Shopify?.routes?.root || "/";
         const cartResponse = await fetch(`${shopRoot}cart/add.js`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: [{ id: variant.id, quantity: count, properties: { "Print reference": uploaded.reference } }] })
+          body: JSON.stringify({ items: [{ id: variant.id, quantity: count, properties: { "Print reference": reference } }] })
         });
         const cart = await cartResponse.json();
         if (!cartResponse.ok) throw new Error(cart.description || "Could not add this item to the cart. Please try again.");
@@ -401,7 +377,53 @@
         updateControls();
       }
     });
-    void selectVariant(variant);
+    if (!inline) {
+      void selectVariant(variant);
+      return;
+    }
+    const productForm = () => section?.querySelector('product-form-component form[action*="/cart/add"]');
+    let loadingMessage = "Checking photo customization. Please wait.";
+    const hiddenPayments = new Map();
+    section?.querySelectorAll(".shopify-payment-button").forEach(element => {
+      hiddenPayments.set(element, element.hidden);
+      element.hidden = true;
+    });
+    const loadingBlocker = event => {
+      if (event.target !== productForm()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      root.hidden = false;
+      setStatus(loadingMessage);
+    };
+    document.addEventListener("submit", loadingBlocker, true);
+    const unloadWhileLoading = event => {
+      if (!event.target.contains(root)) return;
+      document.removeEventListener("submit", loadingBlocker, true);
+      hiddenPayments.forEach((hidden, element) => { element.hidden = hidden; });
+      document.removeEventListener("shopify:block:unload", unloadWhileLoading);
+      document.removeEventListener("shopify:section:unload", unloadWhileLoading);
+    };
+    document.addEventListener("shopify:block:unload", unloadWhileLoading);
+    document.addEventListener("shopify:section:unload", unloadWhileLoading);
+    import(root.dataset.inlineUrl).then(({ initializeInline }) => {
+      if (!root.isConnected) return;
+      initializeInline({
+        root, section, variants, proxy, productForm, selectVariant, setupGallery, setStatus, hiddenPayments,
+        uploadPhoto, updateControls,
+        state: () => ({ busy, loading, variant, config, photo, photoFile, maskMessage }),
+        setBusy: value => { busy = value; },
+        startVariantChange: () => { ++configRequest; loading = true; config = mask = null; updateControls(); },
+        variantError: message => { loading = false; maskMessage = message; setStatus(message); updateControls(); },
+      });
+      document.removeEventListener("submit", loadingBlocker, true);
+      document.removeEventListener("shopify:block:unload", unloadWhileLoading);
+      document.removeEventListener("shopify:section:unload", unloadWhileLoading);
+    }).catch(error => {
+      console.error("Could not load photo customization:", error);
+      root.hidden = false;
+      loadingMessage = "Photo customization failed. Please refresh.";
+      setStatus(loadingMessage);
+    });
   }
   function initializeAll(scope) {
     scope.querySelectorAll("[data-photo-print]").forEach(initialize);
