@@ -5,10 +5,16 @@
   let timer;
   let version = 0;
   const attempted = new WeakSet();
+  const processed = new WeakMap();
 
   async function update() {
     const rows = [...document.querySelectorAll("tr.cart-items__table-row[data-key]")];
     if (!rows.some(row => {
+      const previous = processed.get(row);
+      if (!previous || previous.key !== row.dataset.key) return true;
+      if (!previous.personalized) return false;
+      const container = row.querySelector(".cart-items__quantity") || row.querySelector(".cart-items__details");
+      if (container && !row.querySelector("[data-photo-print-copy-notice]")) return true;
       const image = row.querySelector(".cart-items__media-image");
       return image && !attempted.has(image);
     })) return;
@@ -21,11 +27,21 @@
       if (current !== version) return;
       for (const row of rows) {
         if (!row.isConnected) continue;
+        const item = cart.items.find(item => item.key === row.dataset.key);
+        if (!item) continue;
+        const reference = item?.properties?.["Print reference"];
+        const personalized = typeof reference === "string" && /^[0-9a-f-]{36}$/i.test(reference);
+        processed.set(row, { key: item.key, personalized });
+        if (!personalized) continue;
+        const container = row.querySelector(".cart-items__quantity") || row.querySelector(".cart-items__details");
+        if (container && !row.querySelector("[data-photo-print-copy-notice]")) {
+          const notice = document.createElement("p");
+          notice.dataset.photoPrintCopyNotice = "";
+          notice.textContent = "Each copy uses the same photo and placement.";
+          container.appendChild(notice);
+        }
         const image = row.querySelector(".cart-items__media-image");
         if (!image || attempted.has(image)) continue;
-        const item = cart.items.find(item => item.key === row.dataset.key);
-        const reference = item?.properties?.["Print reference"];
-        if (typeof reference !== "string" || !/^[0-9a-f-]{36}$/i.test(reference)) continue;
         attempted.add(image);
         const preview = new Image();
         preview.onload = () => {

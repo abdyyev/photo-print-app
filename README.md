@@ -111,7 +111,9 @@ and the print preview; uploading a photo automatically opens the preview. If no
 compatible gallery is present, the preview stays inside the app block.
 
 To show customer previews in Horizon's cart page and drawer, enable the
-**Photo print cart previews** app embed in the theme editor. Enable the
+**Photo print cart previews** app embed in the theme editor. Personalized cart
+items also show a notice that each quantity uses the same photo and placement.
+Enable the
 **print-order-preview** customer account extension for the order status page.
 Shopify network access, protected customer data access, and `read_customers`
 are required for the account extension. Reauthorize the app after changing
