@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { data, Form, Link, useActionData, useFetcher, useLoaderData } from "react-router";
+import { data, Form, Link, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -81,10 +81,8 @@ export async function action({ request }: ActionFunctionArgs) {
 export default function Masks() {
   const { variants, configured, after } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
-  const actionData = useActionData<typeof action>();
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const configuredSet = new Set(configured);
-  const savedVariants = variants.nodes.filter(variant => configuredSet.has(variant.id.split("/").pop() || ""));
   const selectedHasMask = selectedVariantId !== "" && configuredSet.has(selectedVariantId);
   return (
     <s-page heading="Photo print masks">
@@ -134,42 +132,6 @@ export default function Masks() {
           {after && variants.pageInfo.hasNextPage && " · "}
           {variants.pageInfo.hasNextPage && <Link to={`/app?after=${encodeURIComponent(variants.pageInfo.endCursor || "")}`}>Next variants</Link>}
         </p>
-      </s-section>
-      <s-section heading="Saved masks">
-        {savedVariants.length === 0 ? (
-          <p>No saved masks on this page.</p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {savedVariants.map(variant => {
-              const id = variant.id.split("/").pop() || "";
-              return (
-                <div key={variant.id} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-                  <img
-                    src={`/app/mask-image/${id}`}
-                    alt={`Mask for ${variant.product.title} — ${variant.title}`}
-                    width={64}
-                    height={64}
-                    style={{
-                      border: "1px solid #d0d4d8",
-                      borderRadius: "4px",
-                      objectFit: "contain",
-                      background: "repeating-conic-gradient(#ececec 0% 25%, #ffffff 0% 50%) 0 / 16px 16px",
-                    }}
-                  />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: 0 }}>{variant.product.title} — {variant.title}</p>
-                    <Form method="post">
-                      <input type="hidden" name="intent" value="unassign" />
-                      <input type="hidden" name="variant" value={id} />
-                      <button type="submit">Unassign</button>
-                    </Form>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {actionData?.message && <p role="status">{actionData.message}</p>}
       </s-section>
       <s-section heading="Storefront setup">
         <p>Add the Photo print app block to your product template. Use its variant selector, price, and Add to cart button; remove the theme’s separate variant picker, price, and buy buttons on this template to avoid conflicting selections or unpersonalized orders.</p>
