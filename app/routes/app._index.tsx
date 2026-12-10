@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { data, Form, Link, useActionData, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
@@ -36,7 +37,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   const { admin, session } = await authenticate.admin(request);
-  const form = await readForm(request, 8 * 1024 * 1024);
+  const contentType = request.headers.get("content-type")?.toLowerCase() || "";
+  const isMultipart = contentType.startsWith("multipart/form-data;");
+  const form = isMultipart ? await readForm(request, 8 * 1024 * 1024) : await request.formData();
   const variantId = numericVariant(form.get("variant"));
   if (form.get("intent") === "unassign") {
     await db.printMask.deleteMany({ where: { shop: session.shop, variantId } });
@@ -79,8 +82,10 @@ export default function Masks() {
   const { variants, configured, after } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const actionData = useActionData<typeof action>();
+  const [selectedVariantId, setSelectedVariantId] = useState("");
   const configuredSet = new Set(configured);
   const savedVariants = variants.nodes.filter(variant => configuredSet.has(variant.id.split("/").pop() || ""));
+  const selectedHasMask = selectedVariantId !== "" && configuredSet.has(selectedVariantId);
   return (
     <s-page heading="Photo print masks">
       <s-section heading="Assign a mask to a variant">
@@ -88,7 +93,7 @@ export default function Masks() {
         <fetcher.Form method="post" encType="multipart/form-data">
           <p>
             <label htmlFor="variant">Product variant</label><br />
-            <select id="variant" name="variant" required defaultValue="">
+            <select id="variant" name="variant" required value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)}>
               <option value="" disabled>Choose a variant</option>
               {variants.nodes.map(variant => {
                 const id = variant.id.split("/").pop() || "";
@@ -100,6 +105,30 @@ export default function Masks() {
           <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Save mask" : "Saving…"}</button>
         </fetcher.Form>
         {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
+        {selectedHasMask && (
+          <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px" }}>
+            <img
+              src={`/app/mask-image/${selectedVariantId}`}
+              alt="Saved mask preview"
+              width={64}
+              height={64}
+              style={{
+                border: "1px solid #d0d4d8",
+                borderRadius: "4px",
+                objectFit: "contain",
+                background: "repeating-conic-gradient(#ececec 0% 25%, #ffffff 0% 50%) 0 / 16px 16px",
+              }}
+            />
+            <div>
+              <p style={{ margin: 0 }}>Mask saved for this variant</p>
+              <Form method="post">
+                <input type="hidden" name="intent" value="unassign" />
+                <input type="hidden" name="variant" value={selectedVariantId} />
+                <button type="submit">Unassign</button>
+              </Form>
+            </div>
+          </div>
+        )}
         <p>
           {after && <Link to="/app">First variants</Link>}
           {after && variants.pageInfo.hasNextPage && " · "}
