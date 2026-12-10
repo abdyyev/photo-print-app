@@ -33,3 +33,21 @@
 .photo-print .pp-add { color: #fff; background: #173a4b; border: 1px solid #173a4b; }
 .photo-print button:disabled { opacity: .5; cursor: not-allowed; }
 .photo-print [data-status] { color: #9c2020; }
+.photo-print .pp-upload input::file-selector-button, .photo-print .pp-add {
+  color: #111; background: #ffa41c; border-color: #ffa41c;
+}
+.photo-print .pp-upload input::file-selector-button:hover, .photo-print .pp-add:hover {
+  background: #e6911a; border-color: #e6911a;
+}
+.photo-print .pp-upload button, .photo-print .pp-reset {
+  color: #fff; background: #d92d20; border-color: #d92d20;
+}
+.photo-print .pp-upload button:hover, .photo-print .pp-reset:hover {
+  background: #b3261e; border-color: #b3261e;
+}
+button.add-to-cart-button {
+  color: #111 !important; background: #ffa41c !important; border-color: #ffa41c !important;
+}
+button.add-to-cart-button:hover {
+  background: #e6911a !important; border-color: #e6911a !important;
+}
