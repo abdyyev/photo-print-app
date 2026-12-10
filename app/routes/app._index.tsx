@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { data, Form, Link, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
@@ -12,6 +12,50 @@ type ProductResponse = {
   data?: { productVariants?: { nodes: Variant[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } };
   errors?: { message: string }[];
 };
+
+function MaskThumbnail({ variantId }: { variantId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let url: string | null = null;
+    async function load() {
+      try {
+        const response = await fetch(`/app/mask-image/${variantId}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Could not load the mask.");
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error(error);
+          setFailed(true);
+        }
+      }
+    }
+    void load();
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [variantId]);
+
+  if (failed) return <p>Mask preview unavailable.</p>;
+  if (!src) return <div style={{ width: 64, height: 64, background: "#f1f1f1", borderRadius: 4 }} />;
+  return (
+    <img
+      src={src}
+      alt="Saved mask preview"
+      width={64}
+      height={64}
+      style={{
+        border: "1px solid #d0d4d8",
+        borderRadius: "4px",
+        objectFit: "contain",
+        background: "repeating-conic-gradient(#ececec 0% 25%, #ffffff 0% 50%) 0 / 16px 16px",
+      }}
+    />
+  );
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { admin, session } = await authenticate.admin(request);
@@ -105,18 +149,7 @@ export default function Masks() {
         {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
         {selectedHasMask && (
           <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px" }}>
-            <img
-              src={`/app/mask-image/${selectedVariantId}`}
-              alt="Saved mask preview"
-              width={64}
-              height={64}
-              style={{
-                border: "1px solid #d0d4d8",
-                borderRadius: "4px",
-                objectFit: "contain",
-                background: "repeating-conic-gradient(#ececec 0% 25%, #ffffff 0% 50%) 0 / 16px 16px",
-              }}
-            />
+            <MaskThumbnail key={selectedVariantId} variantId={selectedVariantId} />
             <div>
               <p style={{ margin: 0 }}>Mask saved for this variant</p>
               <Form method="post">
