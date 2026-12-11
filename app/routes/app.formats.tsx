@@ -5,17 +5,53 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { inspectMask } from "../photo-print/mask.server";
-import { parseMaskFilename } from "../photo-print/format.server";
+import { parseMaskFilename, formatCandidates, formatKeyFromOptions } from "../photo-print/format.server";
 import { readForm } from "../photo-print/request.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const masks = await db.formatMask.findMany({
     where: { shop: session.shop },
     orderBy: { key: "asc" },
     select: { id: true, key: true, updatedAt: true },
   });
-  return { masks: masks.map(mask => ({ ...mask, updatedAt: mask.updatedAt.toISOString() })) };
+
+  const productTitlesByKey = new Map<string, Set<string>>();
+  let after: string | null = null;
+  let total = 0;
+  do {
+    const response = await admin.graphql(
+      `#graphql
+        query PhotoPrintAllVariants($after: String) {
+          productVariants(first: 250, after: $after) {
+            nodes { id product { title } selectedOptions { name value } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }`,
+      { variables: { after } },
+    );
+    const body: { data?: { productVariants?: { nodes: { id: string; product: { title: string }; selectedOptions: { name: string; value: string }[] }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: { message: string }[] } = await response.json();
+    if (!response.ok || body.errors?.length || !body.data?.productVariants) break;
+    for (const node of body.data.productVariants.nodes) {
+      const key = formatKeyFromOptions(node.selectedOptions || []);
+      if (!key) continue;
+      for (const candidate of formatCandidates(key)) {
+        let set = productTitlesByKey.get(candidate);
+        if (!set) { set = new Set(); productTitlesByKey.set(candidate, set); }
+        set.add(node.product.title);
+      }
+    }
+    total += body.data.productVariants.nodes.length;
+    after = body.data.productVariants.pageInfo.hasNextPage ? body.data.productVariants.pageInfo.endCursor : null;
+  } while (after && total < 10000);
+
+  return {
+    masks: masks.map(mask => ({
+      ...mask,
+      updatedAt: mask.updatedAt.toISOString(),
+      products: [...(productTitlesByKey.get(mask.key) || [])].sort(),
+    })),
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -27,7 +63,7 @@ export async function action({ request }: ActionFunctionArgs) {
   if (form.get("intent") === "unassign") {
     const key = String(form.get("key") || "");
     if (!/^[a-z0-9][a-z0-9-]{0,200}$/i.test(key)) return data({ message: "Invalid format key.", ok: false }, { status: 400 });
-    await db.formatMask.deleteMany({ where: { shop: session.shop, key: key.toLowerCase() } });
+    await db.formatMask.deleteMany({ where: { shop: session.shop, key } });
     return data({ message: `Removed ${key}.`, ok: true });
   }
 
@@ -111,10 +147,15 @@ export default function Formats() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {masks.map(mask => (
-              <div key={mask.id} style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+              <div key={mask.id} style={{ display: "flex", alignItems: "flex-start", gap: "14px" }}>
                 <FormatThumbnail id={mask.id} />
                 <div style={{ flex: 1 }}>
                   <p style={{ margin: 0 }}>{mask.key}</p>
+                  {mask.products.length > 0 && (
+                    <p style={{ margin: "4px 0 0", color: "#53636e", fontSize: ".9em" }}>
+                      Used by: {mask.products.join(", ")}
+                    </p>
+                  )}
                   <Form method="post">
                     <input type="hidden" name="intent" value="unassign" />
                     <input type="hidden" name="key" value={mask.key} />

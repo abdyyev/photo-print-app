@@ -6,8 +6,9 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { inspectMask } from "../photo-print/mask.server";
 import { numericVariant, readForm } from "../photo-print/request.server";
+import { formatCandidates, formatKeyFromOptions } from "../photo-print/format.server";
 
-type Variant = { id: string; title: string; product: { title: string } };
+type Variant = { id: string; title: string; product: { title: string }; selectedOptions: { name: string; value: string }[] };
 type ProductResponse = {
   data?: { productVariants?: { nodes: Variant[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } };
   errors?: { message: string }[];
@@ -64,7 +65,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     `#graphql
       query PhotoPrintVariants($after: String) {
         productVariants(first: 50, after: $after) {
-          nodes { id title product { title } }
+          nodes { id title product { title } selectedOptions { name value } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
@@ -76,7 +77,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
     throw new Response("Could not load products from Shopify.", { status: 502 });
   }
   const masks = await db.printMask.findMany({ where: { shop: session.shop }, select: { variantId: true } });
-  return { variants: body.data.productVariants, configured: masks.map(mask => mask.variantId), after };
+  const formatMasks = await db.formatMask.findMany({ where: { shop: session.shop }, select: { key: true } });
+  const formatKeys = new Set(formatMasks.map(mask => mask.key));
+  const formatConfigured = body.data.productVariants.nodes
+    .map(variant => variant.id.split("/").pop() || "")
+    .filter(id => {
+      const variant = body.data!.productVariants!.nodes.find(node => node.id.endsWith(id));
+      const key = variant ? formatKeyFromOptions(variant.selectedOptions || []) : null;
+      return key ? formatCandidates(key).some(candidate => formatKeys.has(candidate)) : false;
+    });
+  return {
+    variants: body.data.productVariants,
+    configured: masks.map(mask => mask.variantId),
+    formatConfigured,
+    after,
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -123,11 +138,13 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function Masks() {
-  const { variants, configured, after } = useLoaderData<typeof loader>();
+  const { variants, configured, formatConfigured, after } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const configuredSet = new Set(configured);
-  const selectedHasMask = selectedVariantId !== "" && configuredSet.has(selectedVariantId);
+  const formatSet = new Set(formatConfigured);
+  const selectedHasManual = selectedVariantId !== "" && configuredSet.has(selectedVariantId);
+  const selectedHasFormat = selectedVariantId !== "" && formatSet.has(selectedVariantId);
   return (
     <s-page heading="Photo print masks">
       <s-section heading="Assign a mask to a variant">
@@ -139,7 +156,8 @@ export default function Masks() {
               <option value="" disabled>Choose a variant</option>
               {variants.nodes.map(variant => {
                 const id = variant.id.split("/").pop() || "";
-                return <option key={variant.id} value={id}>{variant.product.title} — {variant.title}{configured.includes(id) ? " (mask saved)" : ""}</option>;
+                const saved = configuredSet.has(id) || formatSet.has(id);
+                return <option key={variant.id} value={id}>{variant.product.title} — {variant.title}{saved ? " (mask saved)" : ""}</option>;
               })}
             </select>
           </p>
@@ -147,7 +165,7 @@ export default function Masks() {
           <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Save mask" : "Saving…"}</button>
         </fetcher.Form>
         {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
-        {selectedHasMask && (
+        {selectedHasManual && (
           <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px" }}>
             <MaskThumbnail key={selectedVariantId} variantId={selectedVariantId} />
             <div>
@@ -159,6 +177,9 @@ export default function Masks() {
               </Form>
             </div>
           </div>
+        )}
+        {selectedHasFormat && !selectedHasManual && (
+          <p style={{ marginTop: "16px" }}>Mask saved via format (manage it on the Formats page).</p>
         )}
         <p>
           {after && <Link to="/app">First variants</Link>}

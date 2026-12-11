@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeSize, normalizeMaterial, orientationCode, buildFormatKey, parseMaskFilename } from "../app/photo-print/format.server.ts";
+import { normalizeSize, normalizeMaterial, orientationCode, buildFormatKey, parseMaskFilename, formatKeyFromOptions, formatCandidates } from "../app/photo-print/format.server.ts";
 
 test("format key building normalizes option values", () => {
   assert.equal(normalizeSize('13" x 19"'), "13x19");
@@ -29,4 +29,19 @@ test("mask filenames parse into format keys", () => {
   assert.equal(parseMaskFilename("10x17.png"), null);
   assert.equal(parseMaskFilename("10x17-P.png"), null);
   assert.equal(parseMaskFilename("garbage.png"), null);
+});
+
+test("format keys derive from variant options and produce candidates", () => {
+  assert.equal(formatKeyFromOptions([
+    { name: "Size", value: '13" x 19"' },
+    { name: "Material", value: "Luster" },
+    { name: "Orientation", value: "Horizontal" },
+  ]), "luster-13x19-L");
+  assert.equal(formatKeyFromOptions([
+    { name: "Size", value: "10x17" },
+    { name: "Material", value: "Satin" },
+  ]), "satin-10x17");
+  assert.equal(formatKeyFromOptions([]), null);
+  assert.deepEqual(formatCandidates("luster-13x19-P"), ["luster-13x19-P", "luster-13x19"]);
+  assert.deepEqual(formatCandidates("satin-10x17"), ["satin-10x17"]);
 });
