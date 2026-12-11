@@ -19,8 +19,8 @@ export function normalizeMaterial(value: string | null | undefined): string {
 
 export function orientationCode(value: string | null | undefined): string {
   const normalized = (value || "").trim().toLowerCase();
-  if (normalized === "portrait" || normalized === "p") return "P";
-  if (normalized === "landscape" || normalized === "l") return "L";
+  if (normalized === "portrait" || normalized === "p" || normalized === "vertical" || normalized === "v") return "P";
+  if (normalized === "landscape" || normalized === "l" || normalized === "horizontal" || normalized === "h") return "L";
   return "";
 }
 

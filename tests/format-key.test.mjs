@@ -12,6 +12,8 @@ test("format key building normalizes option values", () => {
   assert.equal(normalizeMaterial("  Satin  "), "satin");
   assert.equal(orientationCode("Portrait"), "P");
   assert.equal(orientationCode("Landscape"), "L");
+  assert.equal(orientationCode("Horizontal"), "L");
+  assert.equal(orientationCode("Vertical"), "P");
   assert.equal(orientationCode(""), "");
   assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Portrait" }), "luster-13x19-P");
   assert.equal(buildFormatKey({ material: "Luster", size: '13" x 13"' }), "luster-13x13");
