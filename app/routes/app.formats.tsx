@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { data, Form, useFetcher, useLoaderData } from "react-router";
+import { boundary } from "@shopify/shopify-app-react-router/server";
+import { authenticate } from "../shopify.server";
+import db from "../db.server";
+import { inspectMask } from "../photo-print/mask.server";
+import { parseMaskFilename } from "../photo-print/format.server";
+import { readForm } from "../photo-print/request.server";
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { session } = await authenticate.admin(request);
+  const masks = await db.formatMask.findMany({
+    where: { shop: session.shop },
+    orderBy: { key: "asc" },
+    select: { id: true, key: true, updatedAt: true },
+  });
+  return { masks: masks.map(mask => ({ ...mask, updatedAt: mask.updatedAt.toISOString() })) };
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const { session } = await authenticate.admin(request);
+  const contentType = request.headers.get("content-type")?.toLowerCase() || "";
+  const isMultipart = contentType.startsWith("multipart/form-data;");
+  const form = isMultipart ? await readForm(request, 200 * 1024 * 1024) : await request.formData();
+
+  if (form.get("intent") === "unassign") {
+    const key = String(form.get("key") || "");
+    if (!/^[a-z0-9][a-z0-9-]{0,200}$/i.test(key)) return data({ message: "Invalid format key.", ok: false }, { status: 400 });
+    await db.formatMask.deleteMany({ where: { shop: session.shop, key: key.toLowerCase() } });
+    return data({ message: `Removed ${key}.`, ok: true });
+  }
+
+  const files = form.getAll("mask").filter((entry): entry is File => entry instanceof File);
+  if (!files.length) return data({ message: "Choose one or more PNG mask files.", ok: false }, { status: 400 });
+  const defaultMaterial = String(form.get("default_material") || "").trim();
+
+  let saved = 0;
+  const skipped: string[] = [];
+  for (const file of files) {
+    if (!/\.png$/i.test(file.name) || file.size < 1 || file.size > 6 * 1024 * 1024) {
+      skipped.push(`${file.name} (PNG up to 6 MB)`);
+      continue;
+    }
+    const key = parseMaskFilename(file.name, defaultMaterial);
+    if (!key) {
+      skipped.push(`${file.name} (unrecognized name)`);
+      continue;
+    }
+    const image = Buffer.from(await file.arrayBuffer());
+    let bounds: Awaited<ReturnType<typeof inspectMask>>;
+    try {
+      bounds = await inspectMask(image);
+    } catch {
+      skipped.push(`${file.name} (invalid transparent rectangle)`);
+      continue;
+    }
+    await db.formatMask.upsert({
+      where: { shop_key: { shop: session.shop, key } },
+      create: { shop: session.shop, key, image, ...bounds },
+      update: { image, ...bounds },
+    });
+    saved++;
+  }
+  return data({ message: `Saved ${saved} format mask${saved === 1 ? "" : "s"}.${skipped.length ? ` Skipped ${skipped.length}: ${skipped.join(", ")}` : ""}`, ok: true });
+}
+
+function FormatThumbnail({ id }: { id: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let url: string | null = null;
+    async function load() {
+      try {
+        const response = await fetch(`/app/format-image/${id}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Could not load the mask.");
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      } catch (error) {
+        if (!controller.signal.aborted) { console.error(error); setFailed(true); }
+      }
+    }
+    void load();
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [id]);
+  if (failed) return <p>Preview unavailable.</p>;
+  if (!src) return <div style={{ width: 56, height: 56, background: "#f1f1f1", borderRadius: 4 }} />;
+  return <img src={src} alt="Format mask preview" width={56} height={56} style={{ border: "1px solid #d0d4d8", borderRadius: 4, objectFit: "contain", background: "repeating-conic-gradient(#ececec 0% 25%, #ffffff 0% 50%) 0 / 16px 16px" }} />;
+}
+
+export default function Formats() {
+  const { masks } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
+  return (
+    <s-page heading="Format masks">
+      <s-section heading="Upload format masks in bulk">
+        <p>Select many mask PNG files at once. Each file name defines the format, for example <code>satin-10x13-P-mask.png</code> (paper, size, orientation). If files have no paper prefix, fill in a default paper below.</p>
+        <fetcher.Form method="post" encType="multipart/form-data">
+          <p><label htmlFor="masks">Mask PNG files</label><br /><input id="masks" name="mask" type="file" accept="image/png" multiple required /></p>
+          <p><label htmlFor="default_material">Default paper (optional)</label><br /><input id="default_material" name="default_material" type="text" placeholder="e.g. luster" /></p>
+          <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Upload masks" : "Uploading…"}</button>
+        </fetcher.Form>
+        {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
+      </s-section>
+      <s-section heading="Saved format masks">
+        {masks.length === 0 ? (
+          <p>No format masks yet.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {masks.map(mask => (
+              <div key={mask.id} style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                <FormatThumbnail id={mask.id} />
+                <div style={{ flex: 1 }}>
+                  <p style={{ margin: 0 }}>{mask.key}</p>
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="unassign" />
+                    <input type="hidden" name="key" value={mask.key} />
+                    <button type="submit">Unassign</button>
+                  </Form>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </s-section>
+    </s-page>
+  );
+}
+
+export const headers: HeadersFunction = args => boundary.headers(args);

@@ -19,6 +19,7 @@
     const variants = [...root.querySelectorAll("[data-variants] option")].map(option => ({
       id: option.value,
       options: JSON.parse(option.dataset.options),
+      f: option.dataset.f,
       available: option.dataset.available === "true",
       price: option.dataset.price
     }));
@@ -177,7 +178,7 @@
       draw();
       updateControls();
       try {
-        const response = await fetch(`${proxy}/config?variant=${encodeURIComponent(variant.id)}`);
+        const response = await fetch(`${proxy}/config?variant=${encodeURIComponent(variant.id)}${variant.f}`);
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not load the print mask.");
         const image = await imageFrom(data.maskUrl);

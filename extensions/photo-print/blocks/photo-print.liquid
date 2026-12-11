@@ -1,10 +1,13 @@
 {% if product != blank %}
+  {%- assign pp_mode = block.settings.mode -%}
+  {%- if pp_mode == 'inline' and product.metafields.photo_print.custom.value != true -%}{%- assign pp_mode = 'off' -%}{%- endif -%}
+  {%- if pp_mode != 'off' -%}
   <div
     class="photo-print"
     data-photo-print
     data-proxy-path="{{ block.settings.proxy_path | escape }}"
     data-selected-variant="{{ product.selected_or_first_available_variant.id }}"
-    data-mode="{{ block.settings.mode | escape }}"
+    data-mode="{{ pp_mode | escape }}"
     data-gallery-url="{{ 'photo-print-gallery.min.js' | asset_url }}"
     {% if block.settings.mode == 'inline' %}data-inline-url="{{ 'photo-print-inline.min.js' | asset_url }}"{% endif %}
     {% if block.settings.mode == 'inline' %}hidden{% endif %}
@@ -12,9 +15,18 @@
   >
     <select hidden data-variants aria-label="Available variants">
       {% for variant in product.variants %}
+        {%- capture format_params -%}
+          {%- for option in product.options_with_values -%}
+            {%- assign opt_name = option.name | downcase -%}
+            {%- if opt_name == 'size' -%}&size={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
+            {%- if opt_name == 'material' or opt_name == 'paper' -%}&material={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
+            {%- if opt_name == 'orientation' -%}&orientation={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
+          {%- endfor -%}
+        {%- endcapture -%}
         <option
           value="{{ variant.id }}"
           data-options="{{ variant.options | json | escape }}"
+          data-f="{{ format_params | escape }}"
           data-available="{{ variant.available }}"
           data-price="{{ variant.price | money | strip_html | escape }}"
         >{{ variant.title | escape }}</option>
@@ -61,6 +73,7 @@
     <p class="pp-help">Your original photo and a placement preview are kept for 30 days.</p>
     <p data-status role="status" aria-live="polite"></p>
   </div>
+  {%- endif -%}
 {% endif %}
 
 {% schema %}

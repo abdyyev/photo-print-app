@@ -88,10 +88,11 @@ path** setting to match.
 
    The Photo print block also has an opt-in **Theme controls (Horizon)** mode.
    Add it once to a shared product template and select this mode in the theme
-   editor. Products using that template with at least one configured variant mask
-   show the editor and use Horizon's variant selector and Add to cart button.
-   Products without masks keep their ordinary purchase flow. An option without a
-   mask on a personalized product cannot be added through this form. The theme's
+   editor. The editor appears only on products marked with the
+   `photo_print.custom` product metafield (a True/False value). Products without
+   that metafield keep their ordinary purchase flow, even if a mask exists for
+   their size and material. An option without a resolvable mask on a
+   personalized product cannot be added through this form. The theme's
    Add to cart button appears unavailable until a photo and mask are ready; it
    remains focusable so customers can read why it is unavailable.
 
@@ -102,6 +103,16 @@ path** setting to match.
    It does not enforce personalization on direct cart links or other templates.
    The existing standalone mode remains the default. Combined listings and more
    than 250 variants are not supported.
+
+   ### Format masks (bulk)
+
+   Instead of assigning one mask per variant, upload masks by **format** on the
+   app's **Formats** page. Each file name defines the format key, for example
+   `satin-10x13-P-mask.png` (material, size, orientation). Files without a
+   material prefix use the page's optional default material. A variant resolves
+   its mask in this order: manual per-variant override (Masks page), then its
+   shared format mask, then the same size without orientation. This lets one
+   mask cover every product that uses that size, material, and orientation.
 
 Customers can move, rotate, scale, replace, and remove their photo. Uncovered
 parts of the print area remain blank. Placements are remembered separately for

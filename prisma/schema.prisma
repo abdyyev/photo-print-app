@@ -29,6 +29,22 @@ model PrintMask {
   @@unique([shop, variantId])
 }
 
+model FormatMask {
+  id        String   @id @default(cuid())
+  shop      String
+  key       String
+  image     Bytes
+  width     Int
+  height    Int
+  x         Int
+  y         Int
+  cropWidth Int
+  cropHeight Int
+  updatedAt DateTime @updatedAt
+
+  @@unique([shop, key])
+}
+
 model PrintUpload {
   id            String   @id
   shop          String

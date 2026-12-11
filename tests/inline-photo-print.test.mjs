@@ -15,21 +15,25 @@ async function waitFor(condition) {
   throw new Error("Timed out waiting for storefront state");
 }
 
-function storefront({ configured = ["11"], upload } = {}) {
-  const dom = new JSDOM(`<!doctype html><div class="shopify-section">
-    <product-form-component><form action="/cart/add">
-      <input name="id" value="11"><input name="quantity" value="2">
-      <button type="submit">Add</button><div class="shopify-payment-button"></div>
-    </form></product-form-component>
+function storefront({ custom = true, configured = ["11"], upload } = {}) {
+  const block = custom ? `
     <div data-photo-print data-mode="inline" data-proxy-path="/apps/photo-print" data-selected-variant="11" hidden>
-      <select data-variants><option value="11" data-options='["A"]' data-available="true" data-price="$1">A</option>
-      <option value="12" data-options='["B"]' data-available="true" data-price="$2">B</option></select>
+      <select data-variants>
+        <option value="11" data-options='["13x19","Luster","Portrait"]' data-f="&amp;size=13x19&amp;material=Luster&amp;orientation=Portrait" data-available="true" data-price="$1">A</option>
+        <option value="12" data-options='["13x19","Luster","Landscape"]' data-f="&amp;size=13x19&amp;material=Luster&amp;orientation=Landscape" data-available="true" data-price="$2">B</option>
+      </select>
       <p data-price></p><div data-preview-container><canvas data-preview></canvas></div>
       <input data-photo type="file"><button data-remove></button>
       <input data-zoom type="range" min="0.1" max="4" value="1"><output data-zoom-value></output>
       <input data-rotation type="range" min="-180" max="180" value="0"><output data-rotation-value></output>
       <button data-reset></button><p data-status></p>
-    </div></div>`, { url: "https://shop.example/products/print", runScripts: "outside-only" });
+    </div>` : "";
+  const dom = new JSDOM(`<!doctype html><div class="shopify-section">
+    <product-form-component><form action="/cart/add">
+      <input name="id" value="11"><input name="quantity" value="2">
+      <button type="submit">Add</button><div class="shopify-payment-button"></div>
+    </form></product-form-component>
+    ${block}</div>`, { url: "https://shop.example/products/print", runScripts: "outside-only" });
   const { window } = dom;
   const context = {
     clearRect() {}, fillRect() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
@@ -49,7 +53,6 @@ function storefront({ configured = ["11"], upload } = {}) {
   const requests = [];
   window.fetch = async (url, options) => {
     requests.push(String(url));
-    if (String(url).includes("/variants?")) return { ok: true, json: async () => ({ variants: configured }) };
     if (String(url).includes("/config?")) {
       const variant = new URL(url, window.location.href).searchParams.get("variant");
       if (!configured.includes(variant)) return { ok: false, json: async () => ({ error: "No mask configured." }) };
@@ -82,7 +85,7 @@ function storefront({ configured = ["11"], upload } = {}) {
   return { dom, window, root, form, payment, captured, requests, animations };
 }
 
-function submit({ window, form }) {
+function submit({ form }) {
   form.querySelector("button").click();
 }
 
@@ -104,11 +107,12 @@ test("native submission is blocked while the inline module loads", () => {
   } finally { page.dom.window.close(); }
 });
 
-test("unconfigured products retain native purchase and accelerated checkout", async () => {
-  const page = storefront({ configured: [] });
+test("non-custom products render no editor and keep native purchase", async () => {
+  const page = storefront({ custom: false });
   try {
-    await waitFor(() => page.requests.some(url => url.includes("/variants?")) && !page.payment.hidden);
-    assert.equal(page.root.hidden, true);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(page.root, null);
+    assert.deepEqual(page.requests, []);
     assert.equal(page.form.querySelector("button").hasAttribute("aria-disabled"), false);
     submit(page);
     assert.deepEqual(page.captured, [null]);
@@ -116,10 +120,11 @@ test("unconfigured products retain native purchase and accelerated checkout", as
   } finally { page.dom.window.close(); }
 });
 
-test("configured product uses the native form with a photo reference", async () => {
+test("custom product uses the native form with a photo reference", async () => {
   const page = storefront();
   try {
     await waitFor(() => !page.root.hidden && page.requests.some(url => url.includes("/config?")));
+    assert.match(page.requests.find(url => url.includes("/config?")), /material=Luster/);
     await waitFor(() => !page.root.querySelector("[data-photo]").disabled);
     assert.equal(page.payment.hidden, true);
     const button = page.form.querySelector("button");

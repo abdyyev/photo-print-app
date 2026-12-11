@@ -19,6 +19,7 @@ export default function App() {
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
         <s-link href="/app">Masks</s-link>
+        <s-link href="/app/formats">Formats</s-link>
         <s-link href="/app/photos">Photos</s-link>
       </s-app-nav>
       <Outlet />

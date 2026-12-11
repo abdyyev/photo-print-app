@@ -151,18 +151,7 @@ export function initializeInline({
       if (!section || !productForm() || !variants.length || !/^\/(?:apps|a|tools|community)\/[a-zA-Z0-9_-]+$/.test(proxy)) {
         throw new Error("Photo Print could not find the Horizon product form.");
       }
-      const params = new URLSearchParams();
-      variants.forEach(item => params.append("variant", item.id));
-      const response = await fetch(`${proxy}/variants?${params}`);
-      const result = await response.json();
-      if (!response.ok || !Array.isArray(result.variants)) throw new Error("Could not check the product's print masks.");
-      active = result.variants.length > 0;
-      if (!active) {
-        root.hidden = true;
-        restoreAcceleratedCheckout();
-        syncButtons();
-        return;
-      }
+      active = true;
       root.hidden = false;
       setupGallery();
       hideAcceleratedCheckout();

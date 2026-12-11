@@ -1,0 +1,51 @@
+const SIZE_PATTERN = /^\d{1,3}x\d{1,3}$/i;
+
+export function normalizeSize(value: string | null | undefined): string {
+  const size = (value || "")
+    .toLowerCase()
+    .replace(/["″”]/g, "")
+    .replace(/×/g, "x")
+    .replace(/\s+/g, "");
+  return SIZE_PATTERN.test(size) ? size : "";
+}
+
+export function normalizeMaterial(value: string | null | undefined): string {
+  return (value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function orientationCode(value: string | null | undefined): string {
+  const normalized = (value || "").trim().toLowerCase();
+  if (normalized === "portrait" || normalized === "p") return "P";
+  if (normalized === "landscape" || normalized === "l") return "L";
+  return "";
+}
+
+export function buildFormatKey(parts: {
+  size?: string | null;
+  material?: string | null;
+  orientation?: string | null;
+}): string | null {
+  const material = normalizeMaterial(parts.material);
+  const size = normalizeSize(parts.size);
+  if (!material || !size) return null;
+  const orientation = orientationCode(parts.orientation);
+  return [material, size, orientation].filter(Boolean).join("-");
+}
+
+const MASK_FILE_PATTERN = /^([a-z0-9][a-z0-9-]*?-)?(\d{1,3}x\d{1,3})(?:-([LP]))?$/i;
+
+export function parseMaskFilename(name: string, defaultMaterial = ""): string | null {
+  const base = name.replace(/\.png$/i, "").replace(/-mask$/i, "");
+  const match = base.match(MASK_FILE_PATTERN);
+  if (!match) return null;
+  let material = match[1] ? match[1].replace(/-$/, "") : defaultMaterial;
+  material = normalizeMaterial(material);
+  const size = match[2].toLowerCase();
+  if (!material || !size) return null;
+  const orientation = (match[3] || "").toUpperCase();
+  return [material, size, orientation].filter(Boolean).join("-");
+}

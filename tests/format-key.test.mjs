@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeSize, normalizeMaterial, orientationCode, buildFormatKey, parseMaskFilename } from "../app/photo-print/format.server.ts";
+
+test("format key building normalizes option values", () => {
+  assert.equal(normalizeSize('13" x 19"'), "13x19");
+  assert.equal(normalizeSize("13 x 19"), "13x19");
+  assert.equal(normalizeSize("24×36"), "24x36");
+  assert.equal(normalizeSize("not a size"), "");
+  assert.equal(normalizeMaterial("Vinyl Sticker"), "vinyl-sticker");
+  assert.equal(normalizeMaterial("Luster"), "luster");
+  assert.equal(normalizeMaterial("  Satin  "), "satin");
+  assert.equal(orientationCode("Portrait"), "P");
+  assert.equal(orientationCode("Landscape"), "L");
+  assert.equal(orientationCode(""), "");
+  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Portrait" }), "luster-13x19-P");
+  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 13"' }), "luster-13x13");
+  assert.equal(buildFormatKey({ material: "", size: "13x19" }), null);
+});
+
+test("mask filenames parse into format keys", () => {
+  assert.equal(parseMaskFilename("satin-10x13-L-mask.png"), "satin-10x13-L");
+  assert.equal(parseMaskFilename("vinyl-sticker-10x13-P-mask.png"), "vinyl-sticker-10x13-P");
+  assert.equal(parseMaskFilename("luster-13x19-P-mask.png"), "luster-13x19-P");
+  assert.equal(parseMaskFilename("13x13-mask.png", "luster"), "luster-13x13");
+  assert.equal(parseMaskFilename("10x17-mask.png", "satin"), "satin-10x17");
+  assert.equal(parseMaskFilename("10x17.png"), null);
+  assert.equal(parseMaskFilename("10x17-P.png"), null);
+  assert.equal(parseMaskFilename("garbage.png"), null);
+});
