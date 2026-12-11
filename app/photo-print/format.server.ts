@@ -36,6 +36,19 @@ export function buildFormatKey(parts: {
   return [material, size, orientation].filter(Boolean).join("-");
 }
 
+export function orientationCodeFromKey(key: string): string {
+  const last = key.split("-").pop() || "";
+  return last === "L" || last === "P" ? last : "";
+}
+
+export function formatKeyWithoutOrientation(key: string): string {
+  return key.replace(/-(L|P)$/i, "");
+}
+
+export function formatCandidates(key: string): string[] {
+  return orientationCodeFromKey(key) ? [key, formatKeyWithoutOrientation(key)] : [key];
+}
+
 const MASK_FILE_PATTERN = /^([a-z0-9][a-z0-9-]*?-)?(\d{1,3}x\d{1,3})(?:-([LP]))?$/i;
 
 export function parseMaskFilename(name: string, defaultMaterial = ""): string | null {

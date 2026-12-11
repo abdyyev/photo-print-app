@@ -331,7 +331,7 @@
       thumb.height = Math.round(clean.height * scale);
       thumb.getContext("2d").drawImage(clean, 0, 0, thumb.width, thumb.height);
       return new Promise((resolve, reject) => thumb.toBlob(
-        blob => blob ? resolve(blob) : reject(new Error("Could not create the placement preview.")),
+        blob => blob ? resolve(blob) : reject(new Error("Could not create preview.")),
         "image/jpeg", 0.85
       ));
     }
@@ -340,6 +340,7 @@
       const form = new FormData();
       form.set("variant", variant.id);
       form.set("maskVersion", config.updatedAt);
+      form.set("format", variant.f);
       form.set("original", photoFile, photoFile.name);
       form.set("preview", preview, "preview.jpg");
       form.set("placement", JSON.stringify({
