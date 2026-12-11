@@ -50,6 +50,7 @@ test("config falls back to shared format mask keyed by material-size-orientation
     assert.equal(status, 200);
     assert.deepEqual(keys, ["luster-13x19-P"]);
     assert.equal(body.cropWidth, 80);
+    assert.match(body.maskUrl, /key=luster-13x19-P/);
   } finally { delete globalThis.configTest; }
 });
 
