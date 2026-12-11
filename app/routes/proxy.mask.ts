@@ -11,7 +11,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (key !== null) {
     if (!/^[a-z0-9][a-z0-9-]{0,200}$/i.test(key)) throw new Response("Invalid mask key.", { status: 400 });
     const mask = await db.formatMask.findUnique({
-      where: { shop_key: { shop: session.shop, key: key.toLowerCase() } },
+      where: { shop_key: { shop: session.shop, key } },
       select: { image: true },
     });
     if (mask) image = Buffer.from(mask.image);
