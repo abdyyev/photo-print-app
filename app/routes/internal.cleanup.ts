@@ -16,7 +16,7 @@ export async function action({ request }: ActionFunctionArgs) {
     where: { expiresAt: { lte: new Date() } },
     select: { id: true, originalId: true, previewId: true },
     orderBy: { expiresAt: "asc" },
-    take: 100,
+    take: 25,
   });
   let deleted = 0, failed = 0;
   for (const upload of expired) {
@@ -29,5 +29,5 @@ export async function action({ request }: ActionFunctionArgs) {
     await db.printUpload.deleteMany({ where: { id: upload.id } });
     deleted++;
   }
-  return Response.json({ deleted, failed, more: expired.length === 100 }, { status: failed ? 500 : 200 });
+  return Response.json({ deleted, failed, more: expired.length === 25 }, { status: failed ? 500 : 200 });
 }
