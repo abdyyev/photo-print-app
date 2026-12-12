@@ -107,12 +107,52 @@ path** setting to match.
    ### Format masks (bulk)
 
    Instead of assigning one mask per variant, upload masks by **format** on the
-   app's **Formats** page. Each file name defines the format key, for example
-   `satin-10x13-P-mask.png` (material, size, orientation). Files without a
-   material prefix use the page's optional default material. A variant resolves
-   its mask in this order: manual per-variant override (Masks page), then its
-   shared format mask, then the same size without orientation. This lets one
-   mask cover every product that uses that size, material, and orientation.
+   app's **Formats** page. Each file name defines the format key:
+
+   ```
+   <material>-<width>x<height>-<orientation>-mask.png
+   ```
+
+   - **Material**: lowercase, with spaces replaced by hyphens, e.g. `luster`,
+     `satin`, `glossy`, `vinyl-sticker`.
+   - **Size**: width × height with a lowercase `x`, no quotes or spaces, e.g.
+     `10x13`, `13x19`.
+   - **Orientation**: `P` for portrait/vertical, `L` for landscape/horizontal.
+     Omit it for square sizes.
+   - End with `-mask.png`.
+
+   Examples:
+
+   | File name | Format key |
+   | --- | --- |
+   | `satin-10x13-P-mask.png` | `satin-10x13-P` |
+   | `luster-13x19-L-mask.png` | `luster-13x19-L` |
+   | `vinyl-sticker-10x13-P-mask.png` | `vinyl-sticker-10x13-P` |
+   | `13x13-mask.png` (default paper `luster`) | `luster-13x13` |
+
+   Files without a material prefix use the page's optional **default paper**.
+   This is useful when a whole folder is one paper type, such as the
+   `13-Luster` folder.
+
+   The app derives the same key from each variant's option values, so a variant
+   with `Size: 13" x 19"`, `Material: Luster`, `Orientation: Horizontal`
+   resolves to `luster-13x19-L`. Option values are normalized to match file
+   names: spaces become hyphens, quotes and `×` become a plain `x`, and
+   `Horizontal`/`Vertical` (or `Landscape`/`Portrait`) map to `L`/`P`.
+
+   To combine paper type and weight, put both in the Material option value and
+   use the same string (no spaces) in the file name. For example, a Material
+   value of `Luster 260gsm` normalizes to `luster-260gsm`, matching
+   `luster-260gsm-13x19-L-mask.png`. This keeps `luster-260gsm`,
+   `luster-200gsm`, and `glossy-260gsm` as separate formats automatically.
+
+   A variant resolves its mask in this order: manual per-variant override
+   (Masks page), then its shared format mask, then the same size without
+   orientation (so a single `10x17-mask.png` covers both orientations). This
+   lets one mask cover every product that uses that size, material, and
+   orientation. The **Formats** page shows each key, its thumbnail, and the
+   products that use it; the **Masks** page marks variants as "mask saved"
+   when a format mask covers them.
 
 Customers can move, rotate, scale, replace, and remove their photo. Uncovered
 parts of the print area remain blank. Placements are remembered separately for
