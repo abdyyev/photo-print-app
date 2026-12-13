@@ -28,6 +28,7 @@
 .photo-print .pp-upload button { flex: none; }
 .photo-print .pp-slider-label { display: flex; justify-content: space-between; margin: 1rem 0 .4rem; }
 .photo-print input[type=range] { width: 100%; }
+.photo-print textarea { width: 100%; font: inherit; font-size: .875em; padding: .5rem; border: 1px solid #aebcc4; border-radius: 8px; resize: vertical; }
 .photo-print .pp-reset, .photo-print .pp-add { display: block; width: 100%; font: inherit; padding: .75rem; margin-top: 1rem; border-radius: .5rem; cursor: pointer; }
 .photo-print .pp-reset { color: #173a4b; background: #fff; border: 1px solid #aebcc4; }
 .photo-print .pp-add { color: #fff; background: #173a4b; border: 1px solid #173a4b; }
