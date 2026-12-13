@@ -1,0 +1,124 @@
+# Format Mask Guide
+
+A mask is matched by **Material + Size + Orientation**, not by product.
+Upload once per format; every product with that combination shares it.
+
+---
+
+## 1. Product options (in Shopify)
+
+Use these option names (the app reads them by name):
+
+| Option name | Example values |
+| --- | --- |
+| `Size` | `13" x 19"`, `10x13` |
+| `Material` | `Luster`, `Satin`, `Glossy`, `Luster 260gsm` |
+| `Orientation` | `Horizontal`, `Vertical` |
+
+The **Material** value may combine paper + weight, e.g. `Luster 260gsm`.
+
+---
+
+## 2. Mask filename
+
+```
+<material>-<size>-<orientation>-mask.png
+```
+
+| Part | Rules | Example |
+| --- | --- | --- |
+| material | lowercase, spaces → hyphens | `luster`, `vinyl-sticker`, `luster-260gsm` |
+| size | width × height, lowercase `x` | `13x19` |
+| orientation | `P` = Portrait/Vertical, `L` = Landscape/Horizontal | `P` |
+| suffix | must end in `-mask.png` | `-mask.png` |
+
+---
+
+## 3. Scenarios
+
+### A) Full — material + size + orientation
+Product: `Luster`, `13" x 19"`, `Vertical`
+
+```
+luster-13x19-P-mask.png
+```
+
+### B) No orientation (square or single mask for both)
+Product: `Satin`, `10x17` (no Orientation option)
+
+```
+satin-10x17-mask.png
+```
+
+### C) Folder has no material prefix (use "Default paper")
+File in folder, Default paper = `luster`
+
+```
+10x13-P-mask.png   →   luster-10x13-P
+```
+
+### D) Multi-word material
+Product Material value: `Vinyl Sticker`
+
+```
+vinyl-sticker-10x13-P-mask.png
+```
+
+### E) Material + weight (GSM)
+Product Material value: `Luster 260gsm`
+
+```
+luster-260gsm-13x19-L-mask.png
+```
+
+`Luster 200gsm` and `Glossy 260gsm` are **separate** formats:
+- `luster-200gsm-13x19-L-mask.png`
+- `glossy-260gsm-13x19-L-mask.png`
+
+### F) Thickness does NOT change the print area
+
+If `Luster 260gsm` and `Luster 240gsm` use the **same mask image**, keep
+thickness out of the Material value so one mask covers both:
+
+- **Material** = `Luster` (paper type only)
+- **Thickness / GSM** = a separate option (the app ignores it)
+
+```
+luster-13x19-L-mask.png   (one mask for both thicknesses)
+```
+
+If GSM is already part of the Material value, the two are different formats and
+you must upload the **same image twice**:
+
+```
+luster-260gsm-13x19-L-mask.png
+luster-240gsm-13x19-L-mask.png
+```
+
+No code change is needed either way — this is just how you set up the options.
+
+---
+
+## 4. How matching works
+
+| Option value | Normalized | Used in key |
+| --- | --- | --- |
+| `13" x 19"` | `13x19` | size |
+| `Luster` | `luster` | material |
+| `Vinyl Sticker` | `vinyl-sticker` | material |
+| `Luster 260gsm` | `luster-260gsm` | material |
+| `Horizontal` / `Landscape` | `L` | orientation |
+| `Vertical` / `Portrait` | `P` | orientation |
+
+**No matching mask → product is not customizable.**
+
+---
+
+## 5. Where to upload
+
+**Photo Print app → Formats** page:
+1. Choose one or more `-mask.png` files (can select a whole folder).
+2. If filenames have no material prefix, type it in **Default paper**.
+3. Click **Upload masks**.
+
+The **Masks** page is only for a manual per-variant override (special cases).

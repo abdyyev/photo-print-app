@@ -146,6 +146,15 @@ path** setting to match.
    `luster-260gsm-13x19-L-mask.png`. This keeps `luster-260gsm`,
    `luster-200gsm`, and `glossy-260gsm` as separate formats automatically.
 
+   If thickness does **not** change the print area, keep it out of the Material
+   value so one mask covers every thickness. Put GSM in a separate option (the
+   app ignores options other than Size, Material, and Orientation), leaving
+   `Material: Luster` and one mask `luster-13x19-L-mask.png`. If the Material
+   value already contains the GSM, the weights are separate formats and the same
+   image must be uploaded once per weight.
+
+   See [FORMAT-MASK-GUIDE.md](FORMAT-MASK-GUIDE.md) for worked examples.
+
    A variant resolves its mask in this order: manual per-variant override
    (Masks page), then its shared format mask, then the same size without
    orientation (so a single `10x17-mask.png` covers both orientations). This
