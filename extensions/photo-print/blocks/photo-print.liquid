@@ -65,6 +65,8 @@
     <div class="pp-slider-label"><label for="pp-rotation-{{ block.id }}">Rotate</label><output data-rotation-value>0°</output></div>
     <input id="pp-rotation-{{ block.id }}" data-rotation type="range" min="-180" max="180" value="0" step="1" disabled>
     <button class="pp-reset" data-reset type="button" disabled>Reset position</button>
+    <label class="pp-label" for="pp-wishes-{{ block.id }}">Special wishes</label>
+    <textarea id="pp-wishes-{{ block.id }}" data-w rows="3" maxlength="500" placeholder="Optional"></textarea>
     {% if block.settings.mode == 'standalone' %}
       <label class="pp-label" for="pp-quantity-{{ block.id }}">Quantity</label>
       <input id="pp-quantity-{{ block.id }}" data-quantity type="number" min="1" max="99" value="1">

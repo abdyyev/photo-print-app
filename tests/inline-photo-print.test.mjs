@@ -26,7 +26,7 @@ function storefront({ custom = true, configured = ["11"], upload } = {}) {
       <input data-photo type="file"><button data-remove></button>
       <input data-zoom type="range" min="0.1" max="4" value="1"><output data-zoom-value></output>
       <input data-rotation type="range" min="-180" max="180" value="0"><output data-rotation-value></output>
-      <button data-reset></button><p data-status></p>
+      <button data-reset></button><textarea data-w></textarea><p data-status></p>
     </div>` : "";
   const dom = new JSDOM(`<!doctype html><div class="shopify-section">
     <product-form-component><form action="/cart/add">
@@ -150,6 +150,19 @@ test("custom product uses the native form with a photo reference", async () => {
     assert.deepEqual(page.captured, ["photo-reference"]);
     assert.deepEqual(page.animations, ["animated"]);
     assert.match(page.root.querySelector("[data-status]").textContent, /Choose a photo/);
+  } finally { page.dom.window.close(); }
+});
+
+test("special wishes are attached as a line item property", async () => {
+  const page = storefront();
+  try {
+    await waitFor(() => !page.root.hidden && page.requests.some(url => url.includes("/config?")));
+    choosePhoto(page);
+    await waitFor(() => !page.root.querySelector("[data-zoom]").disabled);
+    page.root.querySelector("[data-w]").value = "Print without borders";
+    submit(page);
+    await waitFor(() => page.captured.length === 1);
+    assert.equal(page.form.querySelector('[name="properties[Special wishes]"]').value, "Print without borders");
   } finally { page.dom.window.close(); }
 });
 

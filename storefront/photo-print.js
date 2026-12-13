@@ -12,6 +12,7 @@
     const reset = $("[data-reset]");
     const add = $("[data-add]");
     const quantity = $("[data-quantity]");
+    const wishes = $("[data-w]");
     const status = $("[data-status]");
     const price = $("[data-price]");
     const previewContainer = $("[data-preview-container]");
@@ -144,7 +145,7 @@
       return new Promise((resolve, reject) => {
         const image = new Image();
         image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error("Could not load the print mask."));
+        image.onerror = () => reject(new Error("Could not load the mask."));
         image.src = url;
       });
     }
@@ -180,7 +181,7 @@
       try {
         const response = await fetch(`${proxy}/config?variant=${encodeURIComponent(variant.id)}${variant.f}`);
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not load the print mask.");
+        if (!response.ok) throw new Error(data.error || "Could not load the mask.");
         const image = await imageFrom(data.maskUrl);
         if (requestId !== configRequest) return;
         if (image.naturalWidth !== data.width || image.naturalHeight !== data.height) {
@@ -198,7 +199,7 @@
         if (requestId !== configRequest) return;
         console.error(error);
         loading = false;
-        maskMessage = error instanceof Error ? error.message : "Could not load the print mask.";
+        maskMessage = error instanceof Error ? error.message : "Could not load the mask.";
         setStatus(maskMessage);
         draw();
         updateControls();
@@ -231,7 +232,7 @@
       updateControls();
       if (!file) return;
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 50 * 1024 * 1024 || !file.size) {
-        setStatus("Choose a JPEG, PNG, or WebP photo up to 50 MB.");
+        setStatus("Choose a JPEG, PNG, or WebP up to 50 MB.");
         return;
       }
       const url = URL.createObjectURL(file);
@@ -249,7 +250,7 @@
       image.onerror = () => {
         URL.revokeObjectURL(url);
         if (requestId !== photoRequest) return;
-        setStatus("Could not open this photo. Please choose another.");
+        setStatus("Could not open this photo.");
         updateControls();
       };
       image.src = url;
@@ -365,18 +366,21 @@
       try {
         const reference = await uploadPhoto();
         setStatus("Adding to cart…");
+        const wish = (wishes.value || "").trim().slice(0, 500);
+        const properties = { "Print reference": reference };
+        if (wish) properties["Special wishes"] = wish;
         const shopRoot = window.Shopify?.routes?.root || "/";
         const cartResponse = await fetch(`${shopRoot}cart/add.js`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: [{ id: variant.id, quantity: count, properties: { "Print reference": reference } }] })
+          body: JSON.stringify({ items: [{ id: variant.id, quantity: count, properties }] })
         });
         const cart = await cartResponse.json();
-        if (!cartResponse.ok) throw new Error(cart.description || "Could not add this item to the cart. Please try again.");
+        if (!cartResponse.ok) throw new Error(cart.description || "Could not add this item to the cart.");
         window.location.assign(`${shopRoot}cart`);
       } catch (error) {
         console.error(error);
-        setStatus(error instanceof Error ? error.message : "Could not add your photo to the cart.");
+        setStatus(error instanceof Error ? error.message : "Could not add your photo.");
         busy = false;
         updateControls();
       }
@@ -386,7 +390,7 @@
       return;
     }
     const productForm = () => section?.querySelector('product-form-component form[action*="/cart/add"]');
-    let loadingMessage = "Checking photo customization. Please wait.";
+    let loadingMessage = "Checking photo customization…";
     const hiddenPayments = new Map();
     section?.querySelectorAll(".shopify-payment-button").forEach(element => {
       hiddenPayments.set(element, element.hidden);
@@ -430,7 +434,7 @@
     }).catch(error => {
       console.error("Could not load photo customization:", error);
       root.hidden = false;
-      loadingMessage = "Photo customization failed. Please refresh.";
+      loadingMessage = "Photo customization failed.";
       setStatus(loadingMessage);
     });
   }

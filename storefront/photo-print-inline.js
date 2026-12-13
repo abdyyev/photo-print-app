@@ -4,6 +4,7 @@ export function initializeInline({
 }) {
   let active = null, replaying = false, changeNumber = 0, loadError = "";
   let referenceField = null;
+  let wishField = null;
   const disabledButtons = new Map();
   function blockedMessage() {
     if (active === null) return loadError || "Checking photo customization. Please wait.";
@@ -74,11 +75,20 @@ export function initializeInline({
         throw new Error("The product option changed. Please add your photo again.");
       }
       form.querySelectorAll('input[name="properties[Print reference]"]').forEach(field => field.remove());
+      form.querySelectorAll('input[name="properties[Special wishes]"]').forEach(field => field.remove());
       referenceField = document.createElement("input");
       referenceField.type = "hidden";
       referenceField.name = "properties[Print reference]";
       referenceField.value = reference;
       form.appendChild(referenceField);
+      const wish = (root.querySelector("[data-w]")?.value || "").trim().slice(0, 500);
+      if (wish) {
+        wishField = document.createElement("input");
+        wishField.type = "hidden";
+        wishField.name = "properties[Special wishes]";
+        wishField.value = wish;
+        form.appendChild(wishField);
+      }
       replaying = true;
       try {
         if (submitter?.isConnected && submitter.form === form) form.requestSubmit(submitter);
@@ -139,6 +149,7 @@ export function initializeInline({
     section?.removeEventListener("shopify:product:select", onProductSelect);
     observer.disconnect();
     referenceField?.remove();
+    wishField?.remove();
     restoreAcceleratedCheckout();
     for (const [button, original] of disabledButtons) restoreButton(button, original);
     document.removeEventListener("shopify:block:unload", unload);
