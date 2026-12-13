@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Form, useLoaderData } from "react-router";
+import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { data, Form, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { deletePrivate } from "../photo-print/cloudinary.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { session } = await authenticate.admin(request);
@@ -25,8 +26,28 @@ export async function loader({ request }: LoaderFunctionArgs) {
   };
 }
 
+export async function action({ request }: ActionFunctionArgs) {
+  const { session } = await authenticate.admin(request);
+  const form = await request.formData();
+  const id = String(form.get("id") || "");
+  if (!/^[0-9a-f-]{36}$/.test(id)) return data({ message: "Invalid print reference.", ok: false }, { status: 400 });
+  const upload = await db.printUpload.findFirst({
+    where: { id, shop: session.shop },
+    select: { originalId: true, previewId: true },
+  });
+  if (!upload) return data({ message: "Photo not found.", ok: false }, { status: 404 });
+  const results = await Promise.allSettled([deletePrivate(upload.originalId), deletePrivate(upload.previewId)]);
+  if (results.some(result => result.status === "rejected")) {
+    console.error("Manual photo delete failed:", results);
+    return data({ message: "Could not delete the photo from storage. Please try again.", ok: false }, { status: 502 });
+  }
+  await db.printUpload.deleteMany({ where: { id, shop: session.shop } });
+  return data({ message: "Photo deleted.", ok: true });
+}
+
 export default function Photos() {
   const { uploads, reference } = useLoaderData<typeof loader>();
+  const deleteFetcher = useFetcher<typeof action>();
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -106,6 +127,15 @@ export default function Photos() {
         {preview ? <img src={preview} alt="Customer’s placement in the print mask" style={{ maxWidth: "100%", width: 400 }} /> : <p>Loading preview…</p>}
         {preview && <p><a href={preview} download={`preview-${current.id}.jpg`}>Download placement preview</a></p>}
         <p><button type="button" disabled={downloading} onClick={downloadOriginal}>{downloading ? "Downloading…" : "Download original photo"}</button></p>
+        <deleteFetcher.Form method="post" onSubmit={event => {
+          if (!confirm(`Delete this photo (${current.id}) from storage? This cannot be undone.`)) event.preventDefault();
+        }}>
+          <input type="hidden" name="id" value={current.id} />
+          <button type="submit" disabled={deleteFetcher.state !== "idle"}>
+            {deleteFetcher.state === "idle" ? "Delete photo" : "Deleting…"}
+          </button>
+        </deleteFetcher.Form>
+        {deleteFetcher.data?.message && <p role="status">{deleteFetcher.data.message}</p>}
         <details><summary>Placement details</summary><pre style={{ overflow: "auto" }}>{JSON.stringify(current.placement, null, 2)}</pre></details>
         {error && <p role="alert">{error}</p>}
       </s-section>}
