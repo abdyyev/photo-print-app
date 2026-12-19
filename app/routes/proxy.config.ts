@@ -17,6 +17,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     material: url.searchParams.get("material"),
     size: url.searchParams.get("size"),
     orientation: url.searchParams.get("orientation"),
+    style: url.searchParams.get("style"),
   });
   if (!mask) return Response.json({ error: "No print mask is configured for this variant." }, { status: 404 });
   const maskQuery = key

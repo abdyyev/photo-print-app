@@ -1,6 +1,6 @@
 # Format Mask Guide
 
-A mask is matched by **Material + Size + Orientation**, not by product.
+A mask is matched by **Material + Size + Style + Orientation**, not by product.
 Upload once per format; every product with that combination shares it.
 
 ---
@@ -14,23 +14,30 @@ Use these option names (the app reads them by name):
 | `Size` | `13" x 19"`, `10x13` |
 | `Material` | `Luster`, `Satin`, `Glossy`, `Luster 260gsm` |
 | `Orientation` | `Horizontal`, `Vertical` |
+| `Border style` | `Standard`, `Borders`, `Dashed grid` |
 
 The **Material** value may combine paper + weight, e.g. `Luster 260gsm`.
+The **Border style** value adds an optional style segment to the key; `Standard`
+adds no suffix.
 
 ---
 
 ## 2. Mask filename
 
 ```
-<material>-<size>-<orientation>-mask.png
+<material>-<size>[-<style>]-<orientation>-mask.png
 ```
 
 | Part | Rules | Example |
 | --- | --- | --- |
 | material | lowercase, spaces → hyphens | `luster`, `vinyl-sticker`, `luster-260gsm` |
 | size | width × height, lowercase `x` | `13x19` |
-| orientation | `P` = Portrait/Vertical, `L` = Landscape/Horizontal | `P` |
+| style | optional; omitted for `Standard` | `borders`, `dashed-grid` |
+| orientation | `P` = Portrait/Vertical, `L` = Landscape/Horizontal | `L` |
 | suffix | must end in `-mask.png` | `-mask.png` |
+
+The **style** sits between size and orientation. `Standard` is represented by
+leaving it out.
 
 ---
 
@@ -97,6 +104,19 @@ luster-240gsm-13x19-L-mask.png
 
 No code change is needed either way — this is just how you set up the options.
 
+### G) Same size/material but different borders or grid
+
+If the same `Luster 260gsm`, `13" x 19"`, `Landscape` product comes in several
+mask styles, add a **Border style** option and put the style in the filename:
+
+| Border style value | Filename | Key |
+| --- | --- | --- |
+| `Standard` | `luster-260gsm-13x19-L-mask.png` | `luster-260gsm-13x19-L` |
+| `Borders` | `luster-260gsm-13x19-borders-L-mask.png` | `luster-260gsm-13x19-borders-L` |
+| `Dashed grid` | `luster-260gsm-13x19-dashed-grid-L-mask.png` | `luster-260gsm-13x19-dashed-grid-L` |
+
+The three are separate formats and each needs its own upload.
+
 ---
 
 ## 4. How matching works
@@ -109,6 +129,9 @@ No code change is needed either way — this is just how you set up the options.
 | `Luster 260gsm` | `luster-260gsm` | material |
 | `Horizontal` / `Landscape` | `L` | orientation |
 | `Vertical` / `Portrait` | `P` | orientation |
+| `Standard` | (omitted) | style |
+| `Borders` | `borders` | style |
+| `Dashed grid` | `dashed-grid` | style |
 
 **No matching mask → product is not customizable.**
 

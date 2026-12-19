@@ -24,16 +24,24 @@ export function orientationCode(value: string | null | undefined): string {
   return "";
 }
 
+export function normalizeStyle(value: string | null | undefined): string {
+  const normalized = (value || "").trim().toLowerCase();
+  if (!normalized || normalized === "standard" || normalized === "none") return "";
+  return normalized.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 export function buildFormatKey(parts: {
   size?: string | null;
   material?: string | null;
   orientation?: string | null;
+  style?: string | null;
 }): string | null {
   const material = normalizeMaterial(parts.material);
   const size = normalizeSize(parts.size);
   if (!material || !size) return null;
   const orientation = orientationCode(parts.orientation);
-  return [material, size, orientation].filter(Boolean).join("-");
+  const style = normalizeStyle(parts.style);
+  return [material, size, style, orientation].filter(Boolean).join("-");
 }
 
 export function orientationCodeFromKey(key: string): string {
@@ -50,26 +58,36 @@ export function formatCandidates(key: string): string[] {
 }
 
 export function formatKeyFromOptions(options: { name: string; value: string }[]): string | null {
-  const parts: { size?: string; material?: string; orientation?: string } = {};
+  const parts: { size?: string; material?: string; orientation?: string; style?: string } = {};
   for (const option of options) {
     const name = (option.name || "").toLowerCase();
     if (name === "size") parts.size = option.value;
     else if (name === "material" || name === "paper") parts.material = option.value;
     else if (name === "orientation") parts.orientation = option.value;
+    else if (name === "border style" || name === "style" || name === "mask style") parts.style = option.value;
   }
   return buildFormatKey(parts);
 }
 
-const MASK_FILE_PATTERN = /^([a-z0-9][a-z0-9-]*?-)?(\d{1,3}x\d{1,3})(?:-([LP]))?$/i;
-
 export function parseMaskFilename(name: string, defaultMaterial = ""): string | null {
   const base = name.replace(/\.png$/i, "").replace(/-mask$/i, "");
-  const match = base.match(MASK_FILE_PATTERN);
-  if (!match) return null;
-  let material = match[1] ? match[1].replace(/-$/, "") : defaultMaterial;
-  material = normalizeMaterial(material);
-  const size = match[2].toLowerCase();
+  const sizeMatch = base.match(/(\d{1,3}x\d{1,3})/i);
+  if (!sizeMatch || sizeMatch.index === undefined) return null;
+  const size = sizeMatch[1].toLowerCase();
+  const before = base.slice(0, sizeMatch.index).replace(/-+$/g, "");
+  const after = base.slice(sizeMatch.index + sizeMatch[1].length);
+  const material = normalizeMaterial(before || defaultMaterial);
   if (!material || !size) return null;
-  const orientation = (match[3] || "").toUpperCase();
-  return [material, size, orientation].filter(Boolean).join("-");
+  let orientation = "";
+  let style = "";
+  const withOrientation = after.match(/^-?(.+)-([LP])$/i);
+  if (withOrientation) {
+    style = normalizeMaterial(withOrientation[1]);
+    orientation = withOrientation[2].toUpperCase();
+  } else {
+    const onlyOrientation = after.match(/^-?([LP])$/i);
+    if (onlyOrientation) orientation = onlyOrientation[1].toUpperCase();
+    else style = normalizeMaterial(after.replace(/^-+/, ""));
+  }
+  return [material, size, style, orientation].filter(Boolean).join("-");
 }

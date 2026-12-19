@@ -62,6 +62,7 @@ async function handleUpload(request: Request, shop: string, customerId: string |
     material: format.get("material"),
     size: format.get("size"),
     orientation: format.get("orientation"),
+    style: format.get("style"),
   });
   if (!mask || typeof maskVersion !== "string" || maskVersion !== mask.updatedAt.toISOString()) {
     return Response.json({ error: "The print mask changed. Please refresh the page and arrange your photo again." }, { status: 409 });

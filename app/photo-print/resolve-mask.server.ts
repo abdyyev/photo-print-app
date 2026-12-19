@@ -17,7 +17,7 @@ export async function resolveMask(
   db: PrismaClient,
   shop: string,
   variantId: string,
-  parts: { size?: string | null; material?: string | null; orientation?: string | null },
+  parts: { size?: string | null; material?: string | null; orientation?: string | null; style?: string | null },
 ): Promise<{ mask: MaskBounds | null; key: string | null }> {
   const override = await db.printMask.findUnique({
     where: { shop_variantId: { shop, variantId } },

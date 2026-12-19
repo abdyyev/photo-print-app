@@ -110,13 +110,16 @@ path** setting to match.
    app's **Formats** page. Each file name defines the format key:
 
    ```
-   <material>-<width>x<height>-<orientation>-mask.png
+   <material>-<width>x<height>[-<style>]-<orientation>-mask.png
    ```
 
    - **Material**: lowercase, with spaces replaced by hyphens, e.g. `luster`,
      `satin`, `glossy`, `vinyl-sticker`.
    - **Size**: width × height with a lowercase `x`, no quotes or spaces, e.g.
      `10x13`, `13x19`.
+   - **Style** (optional): distinguishes masks that share material, size, and
+     orientation but have different borders or grids, e.g. `borders`,
+     `dashed-grid`. `Standard` is represented by omitting this segment.
    - **Orientation**: `P` for portrait/vertical, `L` for landscape/horizontal.
      Omit it for square sizes.
    - End with `-mask.png`.

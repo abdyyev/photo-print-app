@@ -21,6 +21,7 @@
             {%- if opt_name == 'size' -%}&size={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
             {%- if opt_name == 'material' or opt_name == 'paper' -%}&material={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
             {%- if opt_name == 'orientation' -%}&orientation={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
+            {%- if opt_name == 'border style' or opt_name == 'style' or opt_name == 'mask style' -%}&style={{ variant.options[forloop.index0] | url_encode }}{%- endif -%}
           {%- endfor -%}
         {%- endcapture -%}
         <option
