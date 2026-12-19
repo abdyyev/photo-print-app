@@ -38,10 +38,10 @@ export function buildFormatKey(parts: {
 }): string | null {
   const material = normalizeMaterial(parts.material);
   const size = normalizeSize(parts.size);
-  if (!material || !size) return null;
   const orientation = orientationCode(parts.orientation);
   const extra = (parts.extra || []).map(normalizeSegment).filter(Boolean);
-  return [material, size, ...extra, orientation].filter(Boolean).join("-");
+  const segments = [material, size, ...extra, orientation].filter(Boolean);
+  return segments.length ? segments.join("-") : null;
 }
 
 export function orientationCodeFromKey(key: string): string {
@@ -70,6 +70,7 @@ export function formatKeyFromOptions(options: { name: string; value: string }[])
 }
 
 export function parseMaskFilename(name: string, defaultMaterial = ""): string | null {
+  if (!/-mask\.png$/i.test(name)) return null;
   const base = name.replace(/\.png$/i, "").replace(/-mask$/i, "");
   const sizeMatch = base.match(/(\d{1,3}x\d{1,3})/i);
   if (!sizeMatch || sizeMatch.index === undefined) return null;
@@ -77,7 +78,6 @@ export function parseMaskFilename(name: string, defaultMaterial = ""): string | 
   const before = base.slice(0, sizeMatch.index).replace(/-+$/g, "");
   const after = base.slice(sizeMatch.index + sizeMatch[1].length);
   const material = normalizeMaterial(before || defaultMaterial);
-  if (!material || !size) return null;
   let orientation = "";
   let style = "";
   const withOrientation = after.match(/^-?(.+)-([LP])$/i);
@@ -89,5 +89,6 @@ export function parseMaskFilename(name: string, defaultMaterial = ""): string | 
     if (onlyOrientation) orientation = onlyOrientation[1].toUpperCase();
     else style = normalizeMaterial(after.replace(/^-+/, ""));
   }
-  return [material, size, style, orientation].filter(Boolean).join("-");
+  const segments = [material, size, style, orientation].filter(Boolean);
+  return segments.length ? segments.join("-") : null;
 }

@@ -150,10 +150,29 @@ The **Masks** page is only for a manual per-variant override (special cases).
 
 ## 6. Extra dimensions are auto-detected
 
-The built-in key is `material-size-orientation`. Any **other** option on the
-product is automatically added as a segment between size and orientation, in
-the order the options appear. You don't configure anything — just add the
-option to the product and give the mask file a matching name.
+The key is built from whatever options the product has. The built-in slots are
+`Material`, `Size`, and `Orientation`; any **other** option is added as a
+segment between size and orientation, in option order. Nothing needs to be
+configured.
+
+Only options the product actually has are used, so these all work:
+
+| Product options | Key |
+| --- | --- |
+| Size only (`6" x 13"`) | `6x13` |
+| Size + Orientation | `6x13-L` |
+| Material + Size | `luster-6x13` |
+| Material + Size + Orientation | `luster-6x13-L` |
+| Material + Size + Border style + Orientation | `luster-6x13-border-5mm-L` |
+
+The file name is the key plus `-mask.png`, e.g. `6x13-mask.png` for a size-only
+product.
+
+> **Note:** the Size segment must always be present in the file name (it is how
+> the app recognizes the file). Two products that differ only in Material but
+> that don't expose Material as an option would both resolve to the size-only
+> key, so add a Material option when you have more than one paper type at the
+> same size.
 
 Example product options:
 
