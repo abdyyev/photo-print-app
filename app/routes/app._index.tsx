@@ -7,9 +7,8 @@ import db from "../db.server";
 import { inspectMask } from "../photo-print/mask.server";
 import { numericVariant, readForm } from "../photo-print/request.server";
 import { formatCandidates, formatKeyFromOptions } from "../photo-print/format.server";
-import { loadFormatDimensions } from "../photo-print/shop-settings.server";
 
-type Variant = { id: string; title: string; product: { title: string }; selectedOptions: { name: string; value: string }[] };
+type Variant = { id: string; title: string; product: { title: string }; selectedOptions: { name: string; value: string }[]; formatKey: string | null };
 type ProductResponse = {
   data?: { productVariants?: { nodes: Variant[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } };
   errors?: { message: string }[];
@@ -79,17 +78,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const masks = await db.printMask.findMany({ where: { shop: session.shop }, select: { variantId: true } });
   const formatMasks = await db.formatMask.findMany({ where: { shop: session.shop }, select: { key: true } });
-  const dimensions = await loadFormatDimensions(db, session.shop);
   const formatKeys = new Set(formatMasks.map(mask => mask.key));
-  const formatConfigured = body.data.productVariants.nodes
+  const nodes = body.data.productVariants.nodes.map(variant => ({
+    ...variant,
+    formatKey: formatKeyFromOptions(variant.selectedOptions || []),
+  }));
+  const formatConfigured = nodes
     .map(variant => variant.id.split("/").pop() || "")
     .filter(id => {
-      const variant = body.data!.productVariants!.nodes.find(node => node.id.endsWith(id));
-      const key = variant ? formatKeyFromOptions(variant.selectedOptions || [], dimensions) : null;
-      return key ? formatCandidates(key).some(candidate => formatKeys.has(candidate)) : false;
+      const variant = nodes.find(node => node.id.endsWith(id));
+      return variant?.formatKey ? formatCandidates(variant.formatKey).some(candidate => formatKeys.has(candidate)) : false;
     });
   return {
-    variants: body.data.productVariants,
+    variants: { ...body.data.productVariants, nodes },
     configured: masks.map(mask => mask.variantId),
     formatConfigured,
     after,
@@ -110,6 +111,27 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!(file instanceof File) || file.size < 1 || file.size > 6 * 1024 * 1024) {
     return data({ message: "Choose a PNG mask up to 6 MB.", ok: false }, { status: 400 });
   }
+  const asFormat = form.get("as_format") === "1";
+  const formatKey = String(form.get("format_key") || "");
+  if (asFormat && !/^[a-z0-9][a-z0-9-]{0,200}$/i.test(formatKey)) {
+    return data({ message: "Select a variant with a valid format before saving as a shared mask.", ok: false }, { status: 400 });
+  }
+  const image = Buffer.from(await file.arrayBuffer());
+  let bounds: Awaited<ReturnType<typeof inspectMask>>;
+  try {
+    bounds = await inspectMask(image);
+  } catch (error) {
+    console.error("Mask validation failed:", error);
+    return data({ message: "Use a PNG with one transparent print area of at least 16 × 16 pixels.", ok: false }, { status: 400 });
+  }
+  if (asFormat) {
+    await db.formatMask.upsert({
+      where: { shop_key: { shop: session.shop, key: formatKey } },
+      create: { shop: session.shop, key: formatKey, image, ...bounds },
+      update: { image, ...bounds },
+    });
+    return data({ message: `Saved shared format mask ${formatKey}.`, ok: true });
+  }
   const response = await admin.graphql(
     `#graphql
       query PhotoPrintVariant($id: ID!) { productVariant(id: $id) { id } }`,
@@ -123,14 +145,6 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!result.data?.productVariant) {
     return data({ message: "The selected variant no longer exists.", ok: false }, { status: 400 });
   }
-  const image = Buffer.from(await file.arrayBuffer());
-  let bounds: Awaited<ReturnType<typeof inspectMask>>;
-  try {
-    bounds = await inspectMask(image);
-  } catch (error) {
-    console.error("Mask validation failed:", error);
-    return data({ message: "Use a PNG with one fully transparent rectangular opening (at least 16 × 16 pixels).", ok: false }, { status: 400 });
-  }
   await db.printMask.upsert({
     where: { shop_variantId: { shop: session.shop, variantId } },
     create: { shop: session.shop, variantId, image, ...bounds },
@@ -143,14 +157,17 @@ export default function Masks() {
   const { variants, configured, formatConfigured, after } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [selectedVariantId, setSelectedVariantId] = useState("");
+  const [saveAsFormat, setSaveAsFormat] = useState(false);
   const configuredSet = new Set(configured);
   const formatSet = new Set(formatConfigured);
   const selectedHasManual = selectedVariantId !== "" && configuredSet.has(selectedVariantId);
   const selectedHasFormat = selectedVariantId !== "" && formatSet.has(selectedVariantId);
+  const selectedVariant = variants.nodes.find(variant => (variant.id.split("/").pop() || "") === selectedVariantId);
+  const selectedFormatKey = selectedVariant?.formatKey || null;
   return (
     <s-page heading="Photo print masks">
       <s-section heading="Assign a mask to a variant">
-        <p>Choose a product variant and upload its PNG mask. The transparent rectangle is the print area. Repeat for each size and orientation.</p>
+        <p>Choose a product variant and upload its PNG mask. The transparent area is the print area and can be any single shape (rectangle, circle, heart, etc.).</p>
         <fetcher.Form method="post" encType="multipart/form-data">
           <p>
             <label htmlFor="variant">Product variant</label><br />
@@ -163,7 +180,19 @@ export default function Masks() {
               })}
             </select>
           </p>
+          {selectedFormatKey && (
+            <p>Needed file name: <code>{selectedFormatKey}-mask.png</code></p>
+          )}
           <p><label htmlFor="mask">Transparent PNG mask</label><br /><input id="mask" name="mask" type="file" accept="image/png" required /></p>
+          {selectedFormatKey && (
+            <p>
+              <input type="hidden" name="format_key" value={selectedFormatKey} />
+              <label>
+                <input type="checkbox" name="as_format" value="1" checked={saveAsFormat} onChange={event => setSaveAsFormat(event.target.checked)} />
+                {" "}Save as shared format mask (use the name above for all matching products)
+              </label>
+            </p>
+          )}
           <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Save mask" : "Saving…"}</button>
         </fetcher.Form>
         {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}

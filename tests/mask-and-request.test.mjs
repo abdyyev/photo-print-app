@@ -15,14 +15,32 @@ async function maskWithOpening(extraPixel = false) {
   return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();
 }
 
+async function maskWithCircle() {
+  const width = 64, height = 64;
+  const pixels = Buffer.alloc(width * height * 4, 255);
+  const cx = 31, cy = 31, r = 20;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) pixels[(y * width + x) * 4 + 3] = 0;
+    }
+  }
+  return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();
+}
+
 test("detects the exact transparent mask rectangle", async () => {
   assert.deepEqual(await inspectMask(await maskWithOpening()), {
     width: 64, height: 80, x: 7, y: 11, cropWidth: 30, cropHeight: 40,
   });
 });
 
+test("accepts a single non-rectangular shape (circle)", async () => {
+  assert.deepEqual(await inspectMask(await maskWithCircle()), {
+    width: 64, height: 64, x: 11, y: 11, cropWidth: 41, cropHeight: 41,
+  });
+});
+
 test("rejects masks with multiple transparent regions", async () => {
-  await assert.rejects(inspectMask(await maskWithOpening(true)), /one fully transparent rectangular opening/);
+  await assert.rejects(inspectMask(await maskWithOpening(true)), /one connected transparent print area/);
 });
 
 test("multipart parsing preserves original bytes and enforces a size limit", async () => {

@@ -8,7 +8,6 @@ import { deletePrivate, uploadPrivate } from "../photo-print/cloudinary.server";
 import { numericVariant, readForm, optionsFromJson } from "../photo-print/request.server";
 import { proxyCustomerId } from "../photo-print/customer-identity";
 import { resolveMask } from "../photo-print/resolve-mask.server";
-import { loadFormatDimensions } from "../photo-print/shop-settings.server";
 import { formatKeyFromOptions } from "../photo-print/format.server";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,8 +60,7 @@ async function handleUpload(request: Request, shop: string, customerId: string |
   const maskVersion = form.get("maskVersion");
   const format = new URLSearchParams(String(form.get("format") || ""));
   const options = optionsFromJson(format.get("opts"));
-  const dimensions = await loadFormatDimensions(db, shop);
-  const formatKey = options ? formatKeyFromOptions(options, dimensions) : null;
+  const formatKey = options ? formatKeyFromOptions(options) : null;
   const { mask } = await resolveMask(db, shop, variantId, formatKey);
   if (!mask || typeof maskVersion !== "string" || maskVersion !== mask.updatedAt.toISOString()) {
     return Response.json({ error: "The print mask changed. Please refresh the page and arrange your photo again." }, { status: 409 });

@@ -45,23 +45,23 @@ test("format keys derive from variant options and produce candidates", () => {
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster" },
     { name: "Orientation", value: "Horizontal" },
-  ], ["Border style"]), "luster-13x19-L");
+  ]), "luster-13x19-L");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: "10x17" },
     { name: "Material", value: "Satin" },
-  ], ["Border style"]), "satin-10x17");
+  ]), "satin-10x17");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster 260gsm" },
     { name: "Orientation", value: "Landscape" },
     { name: "Border style", value: "Dashed grid" },
-  ], ["Border style"]), "luster-260gsm-13x19-dashed-grid-L");
+  ]), "luster-260gsm-13x19-dashed-grid-L");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster 260gsm" },
     { name: "Orientation", value: "Landscape" },
     { name: "Border style", value: "Standard" },
-  ], ["Border style"]), "luster-260gsm-13x19-L");
+  ]), "luster-260gsm-13x19-L");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster 260gsm" },
@@ -69,8 +69,8 @@ test("format keys derive from variant options and produce candidates", () => {
     { name: "Border style", value: "border-5mm" },
     { name: "Watermark", value: "Yes" },
     { name: "Mask shape", value: "Rounded" },
-  ], ["Border style", "Watermark", "Mask shape"]), "luster-260gsm-13x19-border-5mm-yes-rounded-L");
-  assert.equal(formatKeyFromOptions([], ["Border style"]), null);
+  ]), "luster-260gsm-13x19-border-5mm-yes-rounded-L");
+  assert.equal(formatKeyFromOptions([]), null);
   assert.deepEqual(formatCandidates("luster-13x19-P"), ["luster-13x19-P", "luster-13x19"]);
   assert.deepEqual(formatCandidates("satin-10x17"), ["satin-10x17"]);
   assert.deepEqual(formatCandidates("luster-13x19-borders-L"), ["luster-13x19-borders-L", "luster-13x19-borders"]);

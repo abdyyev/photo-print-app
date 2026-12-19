@@ -148,26 +148,43 @@ The **Masks** page is only for a manual per-variant override (special cases).
 
 ---
 
-## 6. Adding more dimensions (Settings page)
+## 6. Extra dimensions are auto-detected
 
-The built-in key is `material-size-orientation`. To add more distinguishing
-options (watermark, mask shape, another border type, etc.), open **Photo Print
-app → Settings → Format dimensions** and list the option names, one per line,
-in order. The app inserts them between size and orientation.
+The built-in key is `material-size-orientation`. Any **other** option on the
+product is automatically added as a segment between size and orientation, in
+the order the options appear. You don't configure anything — just add the
+option to the product and give the mask file a matching name.
 
-Example settings:
+Example product options:
 
-```
-Border style
-Watermark
-Mask shape
-```
+| Option | Value |
+| --- | --- |
+| Size | `13" x 19"` |
+| Material | `Luster 260gsm` |
+| Border style | `border-5mm` |
+| Watermark | `Yes` |
+| Mask shape | `Rounded` |
+| Orientation | `Landscape` |
 
 Key becomes:
 
 ```
-<material>-<size>[-<border-style>][-<watermark>][-<mask-shape>]-<orientation>
+luster-260gsm-13x19-border-5mm-yes-rounded-L
 ```
 
-The Settings page shows the exact resulting file-name pattern so you know how
-to name each mask. `Standard`, `None`, or blank values are omitted from the key.
+File name:
+
+```
+luster-260gsm-13x19-border-5mm-yes-rounded-L-mask.png
+```
+
+Each option value is lowercased and spaces become hyphens. `Standard`, `None`,
+or blank values are omitted. The **Formats** page shows the exact file name
+each product needs in the **Missing masks** section.
+
+## 7. Mask shapes
+
+The transparent print area can be any single shape — rectangle, circle, heart,
+rounded rectangle, etc. The app crops the photo to the shape's bounding box and
+the mask hides everything outside the shape. A mask with multiple separate
+transparent areas is rejected.

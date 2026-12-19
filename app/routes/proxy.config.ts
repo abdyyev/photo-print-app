@@ -3,7 +3,6 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { numericVariant, optionsFromJson } from "../photo-print/request.server";
 import { resolveMask } from "../photo-print/resolve-mask.server";
-import { loadFormatDimensions } from "../photo-print/shop-settings.server";
 import { formatKeyFromOptions } from "../photo-print/format.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -16,8 +15,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     throw new Response("Invalid app proxy path.", { status: 400 });
   }
   const options = optionsFromJson(url.searchParams.get("opts"));
-  const dimensions = await loadFormatDimensions(db, session.shop);
-  const formatKey = options ? formatKeyFromOptions(options, dimensions) : null;
+  const formatKey = options ? formatKeyFromOptions(options) : null;
   const { mask, key } = await resolveMask(db, session.shop, variantId, formatKey);
   if (!mask) return Response.json({ error: "No print mask is configured for this variant." }, { status: 404 });
   const maskQuery = key

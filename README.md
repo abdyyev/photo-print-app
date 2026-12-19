@@ -158,11 +158,12 @@ path** setting to match.
 
    See [FORMAT-MASK-GUIDE.md](FORMAT-MASK-GUIDE.md) for worked examples.
 
-   Extra distinguishing options (such as `Border style`, `Watermark`, or
-   `Mask shape`) are configurable on the app's **Settings** page. Add the option
-   names one per line, in order, and the app inserts their normalized values
-   between size and orientation. The Settings page shows the exact file-name
-   pattern to use.
+   Any option besides Size, Material, and Orientation is detected automatically
+   and inserted between size and orientation (in option order), so new
+   dimensions such as `Border style`, `Watermark`, or `Mask shape` work without
+   configuration. The **Formats** page lists the exact file name each custom
+   product still needs in its **Missing masks** section. The transparent print
+   area can be any single shape (rectangle, circle, heart, etc.).
 
    A variant resolves its mask in this order: manual per-variant override
    (Masks page), then its shared format mask, then the same size without

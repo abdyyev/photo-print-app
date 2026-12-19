@@ -57,20 +57,14 @@ export function formatCandidates(key: string): string[] {
   return orientationCodeFromKey(key) ? [key, formatKeyWithoutOrientation(key)] : [key];
 }
 
-export function formatKeyFromOptions(
-  options: { name: string; value: string }[],
-  extraNames: string[],
-): string | null {
+export function formatKeyFromOptions(options: { name: string; value: string }[]): string | null {
   const parts: { size?: string; material?: string; orientation?: string; extra: string[] } = { extra: [] };
   for (const option of options) {
     const name = (option.name || "").toLowerCase();
     if (name === "size") parts.size = option.value;
     else if (name === "material" || name === "paper") parts.material = option.value;
     else if (name === "orientation") parts.orientation = option.value;
-  }
-  for (const name of extraNames) {
-    const option = options.find(item => (item.name || "").toLowerCase() === name.toLowerCase());
-    if (option) parts.extra.push(option.value);
+    else parts.extra.push(option.value);
   }
   return buildFormatKey(parts);
 }

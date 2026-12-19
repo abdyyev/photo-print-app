@@ -21,7 +21,6 @@ export default function App() {
         <s-link href="/app">Masks</s-link>
         <s-link href="/app/formats">Formats</s-link>
         <s-link href="/app/photos">Photos</s-link>
-        <s-link href="/app/settings">Settings</s-link>
       </s-app-nav>
       <Outlet />
     </AppProvider>

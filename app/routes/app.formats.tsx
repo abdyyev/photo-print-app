@@ -7,7 +7,6 @@ import db from "../db.server";
 import { inspectMask } from "../photo-print/mask.server";
 import { parseMaskFilename, formatCandidates, formatKeyFromOptions } from "../photo-print/format.server";
 import { readForm } from "../photo-print/request.server";
-import { loadFormatDimensions } from "../photo-print/shop-settings.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { admin, session } = await authenticate.admin(request);
@@ -16,9 +15,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     orderBy: { key: "asc" },
     select: { id: true, key: true, updatedAt: true },
   });
-  const dimensions = await loadFormatDimensions(db, session.shop);
+  const savedKeys = new Set(masks.map(mask => mask.key));
 
   const productTitlesByKey = new Map<string, Set<string>>();
+  const missingByKey = new Map<string, Set<string>>();
   let after: string | null = null;
   let total = 0;
   do {
@@ -26,20 +26,31 @@ export async function loader({ request }: LoaderFunctionArgs) {
       `#graphql
         query PhotoPrintAllVariants($after: String) {
           productVariants(first: 250, after: $after) {
-            nodes { id product { title } selectedOptions { name value } }
+            nodes {
+              id
+              product { title metafield(namespace: "photo_print", key: "custom") { value } }
+              selectedOptions { name value }
+            }
             pageInfo { hasNextPage endCursor }
           }
         }`,
       { variables: { after } },
     );
-    const body: { data?: { productVariants?: { nodes: { id: string; product: { title: string }; selectedOptions: { name: string; value: string }[] }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: { message: string }[] } = await response.json();
+    const body: { data?: { productVariants?: { nodes: { id: string; product: { title: string; metafield: { value: string } | null }; selectedOptions: { name: string; value: string }[] }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: { message: string }[] } = await response.json();
     if (!response.ok || body.errors?.length || !body.data?.productVariants) break;
     for (const node of body.data.productVariants.nodes) {
-      const key = formatKeyFromOptions(node.selectedOptions || [], dimensions);
+      if (node.product.metafield?.value !== "true") continue;
+      const key = formatKeyFromOptions(node.selectedOptions || []);
       if (!key) continue;
       for (const candidate of formatCandidates(key)) {
         let set = productTitlesByKey.get(candidate);
         if (!set) { set = new Set(); productTitlesByKey.set(candidate, set); }
+        set.add(node.product.title);
+      }
+      const covered = formatCandidates(key).some(candidate => savedKeys.has(candidate));
+      if (!covered) {
+        let set = missingByKey.get(key);
+        if (!set) { set = new Set(); missingByKey.set(key, set); }
         set.add(node.product.title);
       }
     }
@@ -53,6 +64,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
       updatedAt: mask.updatedAt.toISOString(),
       products: [...(productTitlesByKey.get(mask.key) || [])].sort(),
     })),
+    missing: [...missingByKey.entries()]
+      .map(([key, titles]) => ({ key, filename: `${key}-mask.png`, products: [...titles].sort() }))
+      .sort((a, b) => a.key.localeCompare(b.key)),
   };
 }
 
@@ -90,7 +104,7 @@ export async function action({ request }: ActionFunctionArgs) {
     try {
       bounds = await inspectMask(image);
     } catch {
-      skipped.push(`${file.name} (invalid transparent rectangle)`);
+      skipped.push(`${file.name} (invalid transparent print area)`);
       continue;
     }
     await db.formatMask.upsert({
@@ -130,8 +144,12 @@ function FormatThumbnail({ id }: { id: string }) {
 }
 
 export default function Formats() {
-  const { masks } = useLoaderData<typeof loader>();
+  const { masks, missing } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
+  const [filter, setFilter] = useState("");
+  const filtered = filter.trim()
+    ? missing.filter(item => item.products.some(product => product.toLowerCase().includes(filter.trim().toLowerCase())))
+    : missing;
   return (
     <s-page heading="Format masks">
       <s-section heading="Upload format masks in bulk">
@@ -142,6 +160,23 @@ export default function Formats() {
           <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Upload masks" : "Uploading…"}</button>
         </fetcher.Form>
         {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
+      </s-section>
+      <s-section heading="Missing masks">
+        <p>These custom products need a mask but none is uploaded yet. Create each file below, then select them all above and upload at once.</p>
+        <p><label htmlFor="missing-filter">Filter by product</label>{" "}<input id="missing-filter" type="text" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Product name" /></p>
+        {filtered.length === 0 ? (
+          <p>{filter ? "No missing masks match that product." : "Every custom product has a matching mask."}</p>
+        ) : (
+          <ul style={{ paddingLeft: "20px", margin: 0 }}>
+            {filtered.map(item => (
+              <li key={item.key} style={{ marginBottom: "10px" }}>
+                <code>{item.filename}</code>{" "}
+                <button type="button" onClick={() => navigator.clipboard.writeText(item.filename)}>Copy</button>
+                <div style={{ color: "#53636e", fontSize: ".9em" }}>Used by: {item.products.join(", ")}</div>
+              </li>
+            ))}
+          </ul>
+        )}
       </s-section>
       <s-section heading="Saved format masks">
         {masks.length === 0 ? (

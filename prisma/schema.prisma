@@ -68,12 +68,6 @@ model UploadQuota {
   touchedAt DateTime
 }
 
-model ShopSetting {
-  shop             String   @id
-  formatDimensions Json
-  updatedAt        DateTime @updatedAt
-}
-
 model UploadAttempt {
   id        String   @id @default(cuid())
   shop      String
