@@ -4,7 +4,10 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { loadFormatDimensions } from "../photo-print/shop-settings.server";
-import { normalizeMaterial } from "../photo-print/format.server";
+
+function segment(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { session } = await authenticate.admin(request);
@@ -34,7 +37,7 @@ export default function Settings() {
   const template = [
     "<material>",
     "<size>",
-    ...dimensions.map(name => `[-${normalizeMaterial(name)}]`),
+    ...dimensions.map(name => `[-${segment(name)}]`),
     "<orientation>",
     "-mask.png",
   ].join("-");
