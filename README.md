@@ -158,6 +158,12 @@ path** setting to match.
 
    See [FORMAT-MASK-GUIDE.md](FORMAT-MASK-GUIDE.md) for worked examples.
 
+   Extra distinguishing options (such as `Border style`, `Watermark`, or
+   `Mask shape`) are configurable on the app's **Settings** page. Add the option
+   names one per line, in order, and the app inserts their normalized values
+   between size and orientation. The Settings page shows the exact file-name
+   pattern to use.
+
    A variant resolves its mask in this order: manual per-variant override
    (Masks page), then its shared format mask, then the same size without
    orientation (so a single `10x17-mask.png` covers both orientations). This

@@ -37,3 +37,18 @@ export function numericVariant(value: FormDataEntryValue | string | null): strin
   }
   return value;
 }
+
+export function optionsFromJson(value: string | null): { name: string; value: string }[] | null {
+  if (!value) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); } catch { return null; }
+  if (!Array.isArray(parsed)) return null;
+  const options: { name: string; value: string }[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== "object") return null;
+    const record = item as Record<string, unknown>;
+    if (typeof record.n !== "string" || typeof record.v !== "string") return null;
+    options.push({ name: record.n, value: record.v });
+  }
+  return options;
+}

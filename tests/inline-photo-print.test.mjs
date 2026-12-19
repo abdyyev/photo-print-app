@@ -16,11 +16,14 @@ async function waitFor(condition) {
 }
 
 function storefront({ custom = true, configured = ["11"], upload } = {}) {
+  const opts = orient => `&opts=${encodeURIComponent(JSON.stringify([
+    { n: "Size", v: "13x19" }, { n: "Material", v: "Luster" }, { n: "Orientation", v: orient },
+  ]))}`;
   const block = custom ? `
     <div data-photo-print data-mode="inline" data-proxy-path="/apps/photo-print" data-selected-variant="11" hidden>
       <select data-variants>
-        <option value="11" data-options='["13x19","Luster","Portrait"]' data-f="&amp;size=13x19&amp;material=Luster&amp;orientation=Portrait" data-available="true" data-price="$1">A</option>
-        <option value="12" data-options='["13x19","Luster","Landscape"]' data-f="&amp;size=13x19&amp;material=Luster&amp;orientation=Landscape" data-available="true" data-price="$2">B</option>
+        <option value="11" data-options='["13x19","Luster","Portrait"]' data-f="${opts("Portrait")}" data-available="true" data-price="$1">A</option>
+        <option value="12" data-options='["13x19","Luster","Landscape"]' data-f="${opts("Landscape")}" data-available="true" data-price="$2">B</option>
       </select>
       <p data-price></p><div data-preview-container><canvas data-preview></canvas></div>
       <input data-photo type="file"><button data-remove></button>
@@ -124,7 +127,7 @@ test("custom product uses the native form with a photo reference", async () => {
   const page = storefront();
   try {
     await waitFor(() => !page.root.hidden && page.requests.some(url => url.includes("/config?")));
-    assert.match(page.requests.find(url => url.includes("/config?")), /material=Luster/);
+    assert.match(page.requests.find(url => url.includes("/config?")), /opts=/);
     await waitFor(() => !page.root.querySelector("[data-photo]").disabled);
     assert.equal(page.payment.hidden, true);
     const button = page.form.querySelector("button");

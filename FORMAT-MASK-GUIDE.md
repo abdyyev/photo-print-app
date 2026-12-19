@@ -145,3 +145,29 @@ The three are separate formats and each needs its own upload.
 3. Click **Upload masks**.
 
 The **Masks** page is only for a manual per-variant override (special cases).
+
+---
+
+## 6. Adding more dimensions (Settings page)
+
+The built-in key is `material-size-orientation`. To add more distinguishing
+options (watermark, mask shape, another border type, etc.), open **Photo Print
+app → Settings → Format dimensions** and list the option names, one per line,
+in order. The app inserts them between size and orientation.
+
+Example settings:
+
+```
+Border style
+Watermark
+Mask shape
+```
+
+Key becomes:
+
+```
+<material>-<size>[-<border-style>][-<watermark>][-<mask-shape>]-<orientation>
+```
+
+The Settings page shows the exact resulting file-name pattern so you know how
+to name each mask. `Standard`, `None`, or blank values are omitted from the key.

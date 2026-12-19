@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeSize, normalizeMaterial, orientationCode, normalizeStyle, buildFormatKey, parseMaskFilename, formatKeyFromOptions, formatCandidates } from "../app/photo-print/format.server.ts";
+import { normalizeSize, normalizeMaterial, orientationCode, normalizeSegment, buildFormatKey, parseMaskFilename, formatKeyFromOptions, formatCandidates } from "../app/photo-print/format.server.ts";
 
 test("format key building normalizes option values", () => {
   assert.equal(normalizeSize('13" x 19"'), "13x19");
@@ -15,14 +15,15 @@ test("format key building normalizes option values", () => {
   assert.equal(orientationCode("Horizontal"), "L");
   assert.equal(orientationCode("Vertical"), "P");
   assert.equal(orientationCode(""), "");
-  assert.equal(normalizeStyle("Standard"), "");
-  assert.equal(normalizeStyle("Borders"), "borders");
-  assert.equal(normalizeStyle("Dashed grid"), "dashed-grid");
+  assert.equal(normalizeSegment("Standard"), "");
+  assert.equal(normalizeSegment("Borders"), "borders");
+  assert.equal(normalizeSegment("Dashed grid"), "dashed-grid");
   assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Portrait" }), "luster-13x19-P");
   assert.equal(buildFormatKey({ material: "Luster", size: '13" x 13"' }), "luster-13x13");
-  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", style: "Borders" }), "luster-13x19-borders-L");
-  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", style: "Dashed grid" }), "luster-13x19-dashed-grid-L");
-  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", style: "Standard" }), "luster-13x19-L");
+  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", extra: ["Borders"] }), "luster-13x19-borders-L");
+  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", extra: ["Dashed grid"] }), "luster-13x19-dashed-grid-L");
+  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", extra: ["Standard"] }), "luster-13x19-L");
+  assert.equal(buildFormatKey({ material: "Luster", size: '13" x 19"', orientation: "Landscape", extra: ["Borders", "Yes"] }), "luster-13x19-borders-yes-L");
   assert.equal(buildFormatKey({ material: "", size: "13x19" }), null);
 });
 
@@ -44,24 +45,32 @@ test("format keys derive from variant options and produce candidates", () => {
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster" },
     { name: "Orientation", value: "Horizontal" },
-  ]), "luster-13x19-L");
+  ], ["Border style"]), "luster-13x19-L");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: "10x17" },
     { name: "Material", value: "Satin" },
-  ]), "satin-10x17");
+  ], ["Border style"]), "satin-10x17");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster 260gsm" },
     { name: "Orientation", value: "Landscape" },
     { name: "Border style", value: "Dashed grid" },
-  ]), "luster-260gsm-13x19-dashed-grid-L");
+  ], ["Border style"]), "luster-260gsm-13x19-dashed-grid-L");
   assert.equal(formatKeyFromOptions([
     { name: "Size", value: '13" x 19"' },
     { name: "Material", value: "Luster 260gsm" },
     { name: "Orientation", value: "Landscape" },
     { name: "Border style", value: "Standard" },
-  ]), "luster-260gsm-13x19-L");
-  assert.equal(formatKeyFromOptions([]), null);
+  ], ["Border style"]), "luster-260gsm-13x19-L");
+  assert.equal(formatKeyFromOptions([
+    { name: "Size", value: '13" x 19"' },
+    { name: "Material", value: "Luster 260gsm" },
+    { name: "Orientation", value: "Landscape" },
+    { name: "Border style", value: "border-5mm" },
+    { name: "Watermark", value: "Yes" },
+    { name: "Mask shape", value: "Rounded" },
+  ], ["Border style", "Watermark", "Mask shape"]), "luster-260gsm-13x19-border-5mm-yes-rounded-L");
+  assert.equal(formatKeyFromOptions([], ["Border style"]), null);
   assert.deepEqual(formatCandidates("luster-13x19-P"), ["luster-13x19-P", "luster-13x19"]);
   assert.deepEqual(formatCandidates("satin-10x17"), ["satin-10x17"]);
   assert.deepEqual(formatCandidates("luster-13x19-borders-L"), ["luster-13x19-borders-L", "luster-13x19-borders"]);

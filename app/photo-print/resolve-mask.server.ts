@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { buildFormatKey, formatCandidates } from "./format.server";
+import { formatCandidates } from "./format.server";
 
 export type MaskBounds = {
   width: number;
@@ -17,7 +17,7 @@ export async function resolveMask(
   db: PrismaClient,
   shop: string,
   variantId: string,
-  parts: { size?: string | null; material?: string | null; orientation?: string | null; style?: string | null },
+  formatKey: string | null,
 ): Promise<{ mask: MaskBounds | null; key: string | null }> {
   const override = await db.printMask.findUnique({
     where: { shop_variantId: { shop, variantId } },
@@ -25,7 +25,6 @@ export async function resolveMask(
   });
   if (override) return { mask: override, key: null };
 
-  const formatKey = buildFormatKey(parts);
   if (formatKey) {
     for (const key of formatCandidates(formatKey)) {
       const shared = await db.formatMask.findUnique({

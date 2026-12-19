@@ -5,9 +5,11 @@ import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { deletePrivate, uploadPrivate } from "../photo-print/cloudinary.server";
-import { numericVariant, readForm } from "../photo-print/request.server";
+import { numericVariant, readForm, optionsFromJson } from "../photo-print/request.server";
 import { proxyCustomerId } from "../photo-print/customer-identity";
 import { resolveMask } from "../photo-print/resolve-mask.server";
+import { loadFormatDimensions } from "../photo-print/shop-settings.server";
+import { formatKeyFromOptions } from "../photo-print/format.server";
 
 const DAY = 24 * 60 * 60 * 1000;
 let uploadsInFlight = 0;
@@ -58,12 +60,10 @@ async function handleUpload(request: Request, shop: string, customerId: string |
   const variantId = numericVariant(form.get("variant"));
   const maskVersion = form.get("maskVersion");
   const format = new URLSearchParams(String(form.get("format") || ""));
-  const { mask } = await resolveMask(db, shop, variantId, {
-    material: format.get("material"),
-    size: format.get("size"),
-    orientation: format.get("orientation"),
-    style: format.get("style"),
-  });
+  const options = optionsFromJson(format.get("opts"));
+  const dimensions = await loadFormatDimensions(db, shop);
+  const formatKey = options ? formatKeyFromOptions(options, dimensions) : null;
+  const { mask } = await resolveMask(db, shop, variantId, formatKey);
   if (!mask || typeof maskVersion !== "string" || maskVersion !== mask.updatedAt.toISOString()) {
     return Response.json({ error: "The print mask changed. Please refresh the page and arrange your photo again." }, { status: 409 });
   }

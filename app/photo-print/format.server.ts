@@ -24,24 +24,24 @@ export function orientationCode(value: string | null | undefined): string {
   return "";
 }
 
-export function normalizeStyle(value: string | null | undefined): string {
-  const normalized = (value || "").trim().toLowerCase();
+export function normalizeSegment(value: string | null | undefined): string {
+  const normalized = normalizeMaterial(value);
   if (!normalized || normalized === "standard" || normalized === "none") return "";
-  return normalized.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return normalized;
 }
 
 export function buildFormatKey(parts: {
   size?: string | null;
   material?: string | null;
   orientation?: string | null;
-  style?: string | null;
+  extra?: (string | null | undefined)[];
 }): string | null {
   const material = normalizeMaterial(parts.material);
   const size = normalizeSize(parts.size);
   if (!material || !size) return null;
   const orientation = orientationCode(parts.orientation);
-  const style = normalizeStyle(parts.style);
-  return [material, size, style, orientation].filter(Boolean).join("-");
+  const extra = (parts.extra || []).map(normalizeSegment).filter(Boolean);
+  return [material, size, ...extra, orientation].filter(Boolean).join("-");
 }
 
 export function orientationCodeFromKey(key: string): string {
@@ -57,14 +57,20 @@ export function formatCandidates(key: string): string[] {
   return orientationCodeFromKey(key) ? [key, formatKeyWithoutOrientation(key)] : [key];
 }
 
-export function formatKeyFromOptions(options: { name: string; value: string }[]): string | null {
-  const parts: { size?: string; material?: string; orientation?: string; style?: string } = {};
+export function formatKeyFromOptions(
+  options: { name: string; value: string }[],
+  extraNames: string[],
+): string | null {
+  const parts: { size?: string; material?: string; orientation?: string; extra: string[] } = { extra: [] };
   for (const option of options) {
     const name = (option.name || "").toLowerCase();
     if (name === "size") parts.size = option.value;
     else if (name === "material" || name === "paper") parts.material = option.value;
     else if (name === "orientation") parts.orientation = option.value;
-    else if (name === "border style" || name === "style" || name === "mask style") parts.style = option.value;
+  }
+  for (const name of extraNames) {
+    const option = options.find(item => (item.name || "").toLowerCase() === name.toLowerCase());
+    if (option) parts.extra.push(option.value);
   }
   return buildFormatKey(parts);
 }

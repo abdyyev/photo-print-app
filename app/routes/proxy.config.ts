@@ -1,8 +1,10 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { numericVariant } from "../photo-print/request.server";
+import { numericVariant, optionsFromJson } from "../photo-print/request.server";
 import { resolveMask } from "../photo-print/resolve-mask.server";
+import { loadFormatDimensions } from "../photo-print/shop-settings.server";
+import { formatKeyFromOptions } from "../photo-print/format.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { session } = await authenticate.public.appProxy(request);
@@ -13,12 +15,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!prefix || !/^\/(?:apps|a|tools|community)\/[a-zA-Z0-9_-]+$/.test(prefix)) {
     throw new Response("Invalid app proxy path.", { status: 400 });
   }
-  const { mask, key } = await resolveMask(db, session.shop, variantId, {
-    material: url.searchParams.get("material"),
-    size: url.searchParams.get("size"),
-    orientation: url.searchParams.get("orientation"),
-    style: url.searchParams.get("style"),
-  });
+  const options = optionsFromJson(url.searchParams.get("opts"));
+  const dimensions = await loadFormatDimensions(db, session.shop);
+  const formatKey = options ? formatKeyFromOptions(options, dimensions) : null;
+  const { mask, key } = await resolveMask(db, session.shop, variantId, formatKey);
   if (!mask) return Response.json({ error: "No print mask is configured for this variant." }, { status: 404 });
   const maskQuery = key
     ? `key=${encodeURIComponent(key)}`

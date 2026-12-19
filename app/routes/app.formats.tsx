@@ -7,6 +7,7 @@ import db from "../db.server";
 import { inspectMask } from "../photo-print/mask.server";
 import { parseMaskFilename, formatCandidates, formatKeyFromOptions } from "../photo-print/format.server";
 import { readForm } from "../photo-print/request.server";
+import { loadFormatDimensions } from "../photo-print/shop-settings.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { admin, session } = await authenticate.admin(request);
@@ -15,6 +16,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     orderBy: { key: "asc" },
     select: { id: true, key: true, updatedAt: true },
   });
+  const dimensions = await loadFormatDimensions(db, session.shop);
 
   const productTitlesByKey = new Map<string, Set<string>>();
   let after: string | null = null;
@@ -33,7 +35,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const body: { data?: { productVariants?: { nodes: { id: string; product: { title: string }; selectedOptions: { name: string; value: string }[] }[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: { message: string }[] } = await response.json();
     if (!response.ok || body.errors?.length || !body.data?.productVariants) break;
     for (const node of body.data.productVariants.nodes) {
-      const key = formatKeyFromOptions(node.selectedOptions || []);
+      const key = formatKeyFromOptions(node.selectedOptions || [], dimensions);
       if (!key) continue;
       for (const candidate of formatCandidates(key)) {
         let set = productTitlesByKey.get(candidate);

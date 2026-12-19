@@ -7,6 +7,7 @@ import db from "../db.server";
 import { inspectMask } from "../photo-print/mask.server";
 import { numericVariant, readForm } from "../photo-print/request.server";
 import { formatCandidates, formatKeyFromOptions } from "../photo-print/format.server";
+import { loadFormatDimensions } from "../photo-print/shop-settings.server";
 
 type Variant = { id: string; title: string; product: { title: string }; selectedOptions: { name: string; value: string }[] };
 type ProductResponse = {
@@ -78,12 +79,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const masks = await db.printMask.findMany({ where: { shop: session.shop }, select: { variantId: true } });
   const formatMasks = await db.formatMask.findMany({ where: { shop: session.shop }, select: { key: true } });
+  const dimensions = await loadFormatDimensions(db, session.shop);
   const formatKeys = new Set(formatMasks.map(mask => mask.key));
   const formatConfigured = body.data.productVariants.nodes
     .map(variant => variant.id.split("/").pop() || "")
     .filter(id => {
       const variant = body.data!.productVariants!.nodes.find(node => node.id.endsWith(id));
-      const key = variant ? formatKeyFromOptions(variant.selectedOptions || []) : null;
+      const key = variant ? formatKeyFromOptions(variant.selectedOptions || [], dimensions) : null;
       return key ? formatCandidates(key).some(candidate => formatKeys.has(candidate)) : false;
     });
   return {
