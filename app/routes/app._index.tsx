@@ -287,34 +287,6 @@ export default function Masks() {
 
   return (
     <s-page heading="Photo print masks">
-      <s-section heading="Upload masks in bulk">
-        <p>Select one or more mask PNG files at once. Each file name must be a recognized format key ending in <code>-mask.png</code> (for example <code>luster-6x13-L-mask.png</code> or <code>6x13-mask.png</code>).</p>
-        <fetcher.Form method="post" encType="multipart/form-data">
-          <input type="hidden" name="intent" value="bulk" />
-          <p><label htmlFor="masks">Mask PNG files</label><br /><input id="masks" name="mask" type="file" accept="image/png" multiple required /></p>
-          <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Upload masks" : "Uploading…"}</button>
-        </fetcher.Form>
-        {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
-      </s-section>
-
-      <s-section heading="Missing masks">
-        <p>These custom products need a mask but none is uploaded yet. Create each file below, then select them all above and upload at once.</p>
-        <p><label htmlFor="missing-filter">Filter by product</label>{" "}<input id="missing-filter" type="text" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Product name" /></p>
-        {filtered.length === 0 ? (
-          <p>{filter ? "No missing masks match that product." : "Every custom product has a matching mask."}</p>
-        ) : (
-          <ul style={{ paddingLeft: "20px", margin: 0 }}>
-            {filtered.map(item => (
-              <li key={item.key} style={{ marginBottom: "10px" }}>
-                <code>{item.filename}</code>{" "}
-                <button type="button" onClick={() => navigator.clipboard.writeText(item.filename)}>Copy</button>
-                <div style={{ color: "#53636e", fontSize: ".9em" }}>Used by: {item.products.join(", ")}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </s-section>
-
       <s-section heading="Assign a mask to one variant (override)">
         <p>Upload a mask for a specific variant. Tick &quot;Save as shared format mask&quot; to store it under the auto-generated name so it covers every matching product.</p>
         <fetcher.Form method="post" encType="multipart/form-data">
@@ -363,6 +335,37 @@ export default function Masks() {
         )}
       </s-section>
 
+
+      <s-section heading="Upload masks in bulk">
+        <p>Select one or more mask PNG files at once. Each file name must be a recognized format key ending in <code>-mask.png</code> (for example <code>luster-6x13-L-mask.png</code> or <code>6x13-mask.png</code>).</p>
+        <fetcher.Form method="post" encType="multipart/form-data">
+          <input type="hidden" name="intent" value="bulk" />
+          <p><label htmlFor="masks">Mask PNG files</label><br /><input id="masks" name="mask" type="file" accept="image/png" multiple required /></p>
+          <button type="submit" disabled={fetcher.state !== "idle"}>{fetcher.state === "idle" ? "Upload masks" : "Uploading…"}</button>
+        </fetcher.Form>
+        {fetcher.data?.message && <p role="status">{fetcher.data.message}</p>}
+      </s-section>
+
+
+      <s-section heading="Missing masks">
+        <p>These custom products need a mask but none is uploaded yet. Create each file below, then select them all above and upload at once.</p>
+        <p><label htmlFor="missing-filter">Filter by product</label>{" "}<input id="missing-filter" type="text" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Product name" /></p>
+        {filtered.length === 0 ? (
+          <p>{filter ? "No missing masks match that product." : "Every custom product has a matching mask."}</p>
+        ) : (
+          <ul style={{ paddingLeft: "20px", margin: 0 }}>
+            {filtered.map(item => (
+              <li key={item.key} style={{ marginBottom: "10px" }}>
+                <code>{item.filename}</code>{" "}
+                <button type="button" onClick={() => navigator.clipboard.writeText(item.filename)}>Copy</button>
+                <div style={{ color: "#53636e", fontSize: ".9em" }}>Used by: {item.products.join(", ")}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </s-section>
+
+
       <s-section heading="Saved format masks">
         {masks.length === 0 ? (
           <p>No format masks yet.</p>
@@ -389,6 +392,7 @@ export default function Masks() {
           </div>
         )}
       </s-section>
+
     </s-page>
   );
 }
