@@ -139,12 +139,18 @@ The three are separate formats and each needs its own upload.
 
 ## 5. Where to upload
 
-**Photo Print app → Formats** page:
-1. Choose one or more `-mask.png` files (can select a whole folder).
-2. If filenames have no material prefix, type it in **Default paper**.
-3. Click **Upload masks**.
+**Photo Print app → Masks** page (single page):
 
-The **Masks** page is only for a manual per-variant override (special cases).
+1. **Upload masks in bulk** — choose one or more `-mask.png` files (can select a
+   whole folder) and upload them all at once.
+2. **Missing masks** — shows every file name still needed, with a Copy button.
+3. **Assign a mask to one variant (override)** — upload for a specific variant;
+   tick "Save as shared format mask" to store it under the auto-generated name
+   so it covers every matching product.
+4. **Saved format masks** — the shared masks, with thumbnails and Unassign.
+
+There is no separate "Default paper" field; the file name must already contain
+any material you want in the key.
 
 ---
 
@@ -198,8 +204,8 @@ luster-260gsm-13x19-border-5mm-yes-rounded-L-mask.png
 ```
 
 Each option value is lowercased and spaces become hyphens. `Standard`, `None`,
-or blank values are omitted. The **Formats** page shows the exact file name
-each product needs in the **Missing masks** section.
+or blank values are omitted. The **Masks** page shows the exact file name each
+product needs in the **Missing masks** section.
 
 ## 7. Mask shapes
 

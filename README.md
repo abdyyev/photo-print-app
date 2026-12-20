@@ -68,10 +68,10 @@ path** setting to match.
 ## Set up a product
 
 1. Create a product with Shopify variants for each size and orientation.
-2. Open the installed app's **Masks** page. Select each variant and upload its
-   corresponding PNG mask. The app detects one fully transparent rectangular
-   opening, at least 16 × 16 pixels; any other fully transparent area makes the
-   mask invalid. Each PNG must be at most 6 MB and 16 megapixels.
+2. Open the installed app's **Masks** page. Upload masks by format (bulk) or
+   per variant. The app detects one transparent print area, at least
+   16 × 16 pixels, of any single shape; multiple separate transparent areas make
+   the mask invalid. Each PNG must be at most 6 MB and 16 megapixels.
 3. In Shopify's theme editor, add the **Photo print** app block to that product's
    template. Keep the theme's product images, but remove its separate variant
    picker, price, buy buttons, and accelerated checkout from this template. The
@@ -106,8 +106,9 @@ path** setting to match.
 
    ### Format masks (bulk)
 
-   Instead of assigning one mask per variant, upload masks by **format** on the
-   app's **Formats** page. Each file name defines the format key:
+   Upload masks by **format** on the app's **Masks** page (bulk upload, missing
+   masks, per-variant override, and saved masks are all on this one page). Each
+   file name defines the format key:
 
    ```
    <material>-<width>x<height>[-<style>]-<orientation>-mask.png
@@ -131,17 +132,12 @@ path** setting to match.
    | `satin-10x13-P-mask.png` | `satin-10x13-P` |
    | `luster-13x19-L-mask.png` | `luster-13x19-L` |
    | `vinyl-sticker-10x13-P-mask.png` | `vinyl-sticker-10x13-P` |
-   | `13x13-mask.png` (default paper `luster`) | `luster-13x13` |
+   | `6x13-mask.png` | `6x13` |
 
-   Files without a material prefix use the page's optional **default paper**.
-   This is useful when a whole folder is one paper type, such as the
-   `13-Luster` folder.
-
-   The app derives the same key from each variant's option values, so a variant
-   with `Size: 13" x 19"`, `Material: Luster`, `Orientation: Horizontal`
-   resolves to `luster-13x19-L`. Option values are normalized to match file
-   names: spaces become hyphens, quotes and `×` become a plain `x`, and
-   `Horizontal`/`Vertical` (or `Landscape`/`Portrait`) map to `L`/`P`.
+   The app derives the same key from each variant's option values. Option values
+   are normalized to match file names: spaces become hyphens, quotes and `×`
+   become a plain `x`, and `Horizontal`/`Vertical` (or `Landscape`/`Portrait`)
+   map to `L`/`P`.
 
    To combine paper type and weight, put both in the Material option value and
    use the same string (no spaces) in the file name. For example, a Material
@@ -161,17 +157,14 @@ path** setting to match.
    Any option besides Size, Material, and Orientation is detected automatically
    and inserted between size and orientation (in option order), so new
    dimensions such as `Border style`, `Watermark`, or `Mask shape` work without
-   configuration. The **Formats** page lists the exact file name each custom
+   configuration. The **Masks** page lists the exact file name each custom
    product still needs in its **Missing masks** section. The transparent print
    area can be any single shape (rectangle, circle, heart, etc.).
 
-   A variant resolves its mask in this order: manual per-variant override
-   (Masks page), then its shared format mask, then the same size without
-   orientation (so a single `10x17-mask.png` covers both orientations). This
-   lets one mask cover every product that uses that size, material, and
-   orientation. The **Formats** page shows each key, its thumbnail, and the
-   products that use it; the **Masks** page marks variants as "mask saved"
-   when a format mask covers them.
+   A variant resolves its mask in this order: manual per-variant override, then
+   its shared format mask, then the same size without orientation (so a single
+   `10x17-mask.png` covers both orientations). The **Masks** page shows each
+   saved key, its thumbnail, and the products that use it.
 
 Customers can move, rotate, scale, replace, and remove their photo. Uncovered
 parts of the print area remain blank. Placements are remembered separately for
