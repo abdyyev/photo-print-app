@@ -48,7 +48,7 @@
     function currentMaskStatus() {
       if (loading) return "Loading print mask…";
       if (maskMessage) return maskMessage;
-      return variant && !variant.available ? "This variant is sold out." : "";
+      return variant && !variant.available ? "Sold out." : "";
     }
     function updateControls() {
       const editable = Boolean(photo && config && mask);
@@ -145,7 +145,7 @@
       return new Promise((resolve, reject) => {
         const image = new Image();
         image.onload = () => resolve(image);
-        image.onerror = () => reject(new Error("Could not load the mask."));
+        image.onerror = () => reject(new Error("Could not load mask."));
         image.src = url;
       });
     }
@@ -168,7 +168,7 @@
       price.textContent = variant.price;
       if (!/^\/(?:apps|a|tools|community)\/[a-zA-Z0-9_-]+$/.test(proxy)) {
         loading = false;
-        maskMessage = "Invalid print app proxy path.";
+        maskMessage = "Invalid proxy path.";
         setStatus(maskMessage);
         draw();
         updateControls();
@@ -181,11 +181,11 @@
       try {
         const response = await fetch(`${proxy}/config?variant=${encodeURIComponent(variant.id)}${variant.f}`);
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not load the mask.");
+        if (!response.ok) throw new Error(data.error || "Could not load mask.");
         const image = await imageFrom(data.maskUrl);
         if (requestId !== configRequest) return;
         if (image.naturalWidth !== data.width || image.naturalHeight !== data.height) {
-          throw new Error("Print mask changed. Select the option again.");
+          throw new Error("Mask changed. Reselect option.");
         }
         config = data;
         mask = image;
@@ -199,7 +199,7 @@
         if (requestId !== configRequest) return;
         console.error(error);
         loading = false;
-        maskMessage = error instanceof Error ? error.message : "Could not load the mask.";
+        maskMessage = error instanceof Error ? error.message : "Could not load mask.";
         setStatus(maskMessage);
         draw();
         updateControls();
@@ -250,15 +250,16 @@
       image.onerror = () => {
         URL.revokeObjectURL(url);
         if (requestId !== photoRequest) return;
-        setStatus("Could not open this photo.");
+        setStatus("Could not open photo.");
         updateControls();
       };
       image.src = url;
     });
-    remove.addEventListener("click", () => {
+    function resetPhoto() {
       ++photoRequest;
       photo = photoFile = null;
       input.value = "";
+      if (wishes) wishes.value = "";
       placements.clear();
       offsetX = offsetY = 0;
       zoom.value = "1";
@@ -267,7 +268,8 @@
       setStatus(currentMaskStatus());
       draw();
       updateControls();
-    });
+    }
+    remove.addEventListener("click", resetPhoto);
     [zoom, rotation].forEach(element => element.addEventListener("input", draw));
     reset.addEventListener("click", () => {
       offsetX = offsetY = 0;
@@ -350,14 +352,14 @@
       }));
       const uploadResponse = await fetch(`${proxy}/upload`, { method: "POST", body: form });
       const uploaded = await uploadResponse.json();
-      if (!uploadResponse.ok || !uploaded.reference) throw new Error(uploaded.error || "Photo upload failed.");
+      if (!uploadResponse.ok || !uploaded.reference) throw new Error(uploaded.error || "Upload failed.");
       return uploaded.reference;
     }
     add?.addEventListener("click", async () => {
       if (!photo || !photoFile || !config || !variant?.available || busy) return;
       const count = Number(quantity.value);
       if (!Number.isInteger(count) || count < 1 || count > 99) {
-        setStatus("Choose a quantity between 1 and 99.");
+        setStatus("Choose a quantity 1 to 99.");
         return;
       }
       busy = true;
@@ -376,11 +378,11 @@
           body: JSON.stringify({ items: [{ id: variant.id, quantity: count, properties }] })
         });
         const cart = await cartResponse.json();
-        if (!cartResponse.ok) throw new Error(cart.description || "Could not add this item to the cart.");
+        if (!cartResponse.ok) throw new Error(cart.description || "Could not add to cart.");
         window.location.assign(`${shopRoot}cart`);
       } catch (error) {
         console.error(error);
-        setStatus(error instanceof Error ? error.message : "Could not add your photo.");
+        setStatus(error instanceof Error ? error.message : "Could not add photo.");
         busy = false;
         updateControls();
       }
@@ -423,7 +425,7 @@
       if (!root.isConnected) return;
       syncInline = initializeInline({
         root, section, variants, proxy, productForm, selectVariant, setupGallery, setStatus, hiddenPayments,
-        uploadPhoto, updateControls,
+        uploadPhoto, updateControls, resetPhoto,
         state: () => ({ busy, loading, variant, config, photo, photoFile, maskMessage }),
         setBusy: value => { busy = value; },
         startVariantChange: () => { ++configRequest; loading = true; config = mask = null; updateControls(); },
@@ -434,7 +436,7 @@
     }).catch(error => {
       console.error("Could not load photo customization:", error);
       root.hidden = false;
-      loadingMessage = "Photo customization failed.";
+      loadingMessage = "Customization failed.";
       setStatus(loadingMessage);
     });
   }

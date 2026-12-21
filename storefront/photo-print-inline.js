@@ -1,6 +1,6 @@
 export function initializeInline({
   root, section, variants, proxy, productForm, selectVariant, setupGallery, setStatus, hiddenPayments,
-  uploadPhoto, updateControls, state, setBusy, startVariantChange, variantError,
+  uploadPhoto, updateControls, resetPhoto, state, setBusy, startVariantChange, variantError,
 }) {
   let active = null, replaying = false, changeNumber = 0, loadError = "";
   let referenceField = null;
@@ -96,6 +96,7 @@ export function initializeInline({
       } finally {
         replaying = false;
       }
+      resetPhoto();
       setStatus("Photo uploaded. Check your cart for the item.");
     } catch (error) {
       console.error(error);
