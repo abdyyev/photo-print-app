@@ -4,6 +4,7 @@ export function initializeGallery(root, section, previewContainer, draw) {
   gallery.setAttribute("data-photo-print-gallery", "");
   const switcher = document.createElement("div");
   switcher.className = "pp-gallery-switcher";
+  switcher.classList.add("sticky-content");
   switcher.setAttribute("role", "group");
   switcher.setAttribute("aria-label", "Product image view");
   const productButton = document.createElement("button");
@@ -14,6 +15,7 @@ export function initializeGallery(root, section, previewContainer, draw) {
   previewButton.textContent = "Print preview";
   switcher.append(productButton, previewButton);
   previewContainer.classList.add("pp-gallery-preview");
+  previewContainer.classList.add("sticky-content");
   gallery.before(switcher, previewContainer);
   const setPreviewVisible = visible => {
     gallery.classList.toggle("pp-gallery-hidden", visible);
@@ -29,7 +31,7 @@ export function initializeGallery(root, section, previewContainer, draw) {
     if (!event.target.contains(root)) return;
     gallery.classList.remove("pp-gallery-hidden");
     gallery.removeAttribute("data-photo-print-gallery");
-    previewContainer.classList.remove("pp-gallery-preview", "pp-gallery-hidden");
+    previewContainer.classList.remove("pp-gallery-preview", "pp-gallery-hidden", "sticky-content");
     root.prepend(previewContainer);
     switcher.remove();
     document.removeEventListener("shopify:block:unload", unload);
