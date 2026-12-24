@@ -298,7 +298,7 @@ export default function Masks() {
         <fetcher.Form method="post" encType="multipart/form-data">
           <p>
             <label htmlFor="variant">Product variant</label><br />
-            <select id="variant" name="variant" required value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)} style={{ maxHeight: "320px" }} size={6}>
+            <select id="variant" name="variant" required value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)}>
               <option value="" disabled>Choose a variant</option>
               {variants.nodes.map(variant => {
                 const id = variant.id.split("/").pop() || "";
