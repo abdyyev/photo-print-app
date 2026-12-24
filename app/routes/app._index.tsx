@@ -111,11 +111,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }));
 
   const configured = manualMasks.map(mask => mask.variantId);
+  const formatMaskIdByKey = new Map(formatMasks.map(mask => [mask.key, mask.id]));
+  const formatMaskIdByVariant = new Map<string, string>();
   const formatConfigured = nodes
     .map(variant => variant.id.split("/").pop() || "")
     .filter(id => {
       const variant = nodes.find(node => node.id.endsWith(id));
-      return variant?.formatKey ? formatCandidates(variant.formatKey).some(candidate => formatKeys.has(candidate)) : false;
+      if (!variant?.formatKey) return false;
+      const candidate = formatCandidates(variant.formatKey).find(key => formatKeys.has(key));
+      if (candidate && formatMaskIdByKey.get(candidate)) {
+        formatMaskIdByVariant.set(id, formatMaskIdByKey.get(candidate)!);
+        return true;
+      }
+      return false;
     });
 
   // Missing masks report: scan all custom products.
@@ -164,6 +172,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     variants: { nodes, pageInfo: { hasNextPage: false, endCursor: null } },
     configured,
     formatConfigured,
+    formatMaskIdByVariant: Object.fromEntries(formatMaskIdByVariant),
     masks: formatMasks.map(mask => ({
       ...mask,
       updatedAt: mask.updatedAt.toISOString(),
@@ -274,7 +283,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function Masks() {
-  const { variants, configured, formatConfigured, masks, missing } = useLoaderData<typeof loader>();
+  const { variants, configured, formatConfigured, formatMaskIdByVariant, masks, missing } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [saveAsFormat, setSaveAsFormat] = useState(false);
@@ -286,6 +295,7 @@ export default function Masks() {
   const selectedFormatKey = selectedVariant?.formatKey || null;
   const selectedHasManual = selectedVariantId !== "" && configuredSet.has(selectedVariantId);
   const selectedHasFormat = selectedVariantId !== "" && formatSet.has(selectedVariantId);
+  const selectedFormatMaskId = formatMaskIdByVariant[selectedVariantId] || null;
 
   const filtered = filter.trim()
     ? missing.filter(item => item.products.some(product => product.toLowerCase().includes(filter.trim().toLowerCase())))
@@ -337,7 +347,12 @@ export default function Masks() {
           </div>
         )}
         {selectedHasFormat && !selectedHasManual && (
-          <p style={{ marginTop: "16px" }}>This variant is covered by a shared format mask (manage it below).</p>
+          <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px" }}>
+            {selectedFormatMaskId && <FormatThumbnail id={selectedFormatMaskId} />}
+            <div>
+              <p style={{ margin: 0 }}>This variant uses a shared format mask.</p>
+            </div>
+          </div>
         )}
       </s-section>
 
