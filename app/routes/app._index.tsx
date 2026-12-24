@@ -76,29 +76,36 @@ function VariantThumbnail({ variantId }: { variantId: string }) {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { admin, session } = await authenticate.admin(request);
-  const after = new URL(request.url).searchParams.get("after");
 
-  const response = await admin.graphql(
-    `#graphql
-      query PhotoPrintVariants($after: String) {
-        productVariants(first: 50, after: $after) {
-          nodes { id title product { title } selectedOptions { name value } }
-          pageInfo { hasNextPage endCursor }
-        }
-      }`,
-    { variables: { after } },
-  );
-  const body: ProductResponse = await response.json();
-  if (!response.ok || body.errors?.length || !body.data?.productVariants) {
-    console.error("Could not load product variants:", body.errors);
-    throw new Response("Could not load products from Shopify.", { status: 502 });
-  }
+  const allVariants: Variant[] = [];
+  let variantCursor: string | null = null;
+  let variantTotal = 0;
+  do {
+    const response = await admin.graphql(
+      `#graphql
+        query PhotoPrintVariants($after: String) {
+          productVariants(first: 250, after: $after) {
+            nodes { id title product { title } selectedOptions { name value } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }`,
+      { variables: { after: variantCursor } },
+    );
+    const body: ProductResponse = await response.json();
+    if (!response.ok || body.errors?.length || !body.data?.productVariants) {
+      console.error("Could not load product variants:", body.errors);
+      throw new Response("Could not load products from Shopify.", { status: 502 });
+    }
+    allVariants.push(...body.data.productVariants.nodes);
+    variantTotal += body.data.productVariants.nodes.length;
+    variantCursor = body.data.productVariants.pageInfo.hasNextPage ? body.data.productVariants.pageInfo.endCursor : null;
+  } while (variantCursor && variantTotal < 10000);
 
   const manualMasks = await db.printMask.findMany({ where: { shop: session.shop }, select: { variantId: true } });
   const formatMasks = await db.formatMask.findMany({ where: { shop: session.shop }, select: { id: true, key: true, updatedAt: true }, orderBy: { key: "asc" } });
   const formatKeys = new Set(formatMasks.map(mask => mask.key));
 
-  const nodes = body.data.productVariants.nodes.map(variant => ({
+  const nodes = allVariants.map(variant => ({
     ...variant,
     formatKey: formatKeyFromOptions(variant.selectedOptions || []),
   }));
@@ -154,10 +161,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   } while (cursor && total < 10000);
 
   return {
-    variants: { ...body.data.productVariants, nodes },
+    variants: { nodes, pageInfo: { hasNextPage: false, endCursor: null } },
     configured,
     formatConfigured,
-    after,
     masks: formatMasks.map(mask => ({
       ...mask,
       updatedAt: mask.updatedAt.toISOString(),
@@ -292,7 +298,7 @@ export default function Masks() {
         <fetcher.Form method="post" encType="multipart/form-data">
           <p>
             <label htmlFor="variant">Product variant</label><br />
-            <select id="variant" name="variant" required value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)}>
+            <select id="variant" name="variant" required value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)} style={{ maxHeight: "320px" }} size={6}>
               <option value="" disabled>Choose a variant</option>
               {variants.nodes.map(variant => {
                 const id = variant.id.split("/").pop() || "";
