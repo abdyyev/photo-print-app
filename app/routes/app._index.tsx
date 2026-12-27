@@ -288,6 +288,7 @@ export default function Masks() {
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [saveAsFormat, setSaveAsFormat] = useState(false);
   const [filter, setFilter] = useState("");
+  const [variantSearch, setVariantSearch] = useState("");
 
   const configuredSet = new Set(configured);
   const formatSet = new Set(formatConfigured);
@@ -301,16 +302,25 @@ export default function Masks() {
     ? missing.filter(item => item.products.some(product => product.toLowerCase().includes(filter.trim().toLowerCase())))
     : missing;
 
+  const visibleVariants = variantSearch.trim()
+    ? variants.nodes.filter(variant =>
+        `${variant.product.title} ${variant.title}`.toLowerCase().includes(variantSearch.trim().toLowerCase()))
+    : variants.nodes;
+
   return (
     <s-page heading="Photo print masks">
       <s-section heading="Assign a mask to one variant (override)">
         <p>Upload a mask for a specific variant. Tick &quot;Save as shared format mask&quot; to store it under the auto-generated name so it covers every matching product.</p>
         <fetcher.Form method="post" encType="multipart/form-data">
           <p>
+            <label htmlFor="variant-search">Search variants</label><br />
+            <input id="variant-search" type="text" value={variantSearch} onChange={event => setVariantSearch(event.target.value)} placeholder="Product or variant name" />
+          </p>
+          <p>
             <label htmlFor="variant">Product variant</label><br />
             <select id="variant" name="variant" required value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)} size={50}>
               <option value="" disabled>Choose a variant</option>
-              {variants.nodes.map(variant => {
+              {visibleVariants.map(variant => {
                 const id = variant.id.split("/").pop() || "";
                 const saved = configuredSet.has(id) || formatSet.has(id);
                 return <option key={variant.id} value={id}>{variant.product.title} — {variant.title}{saved ? " (mask saved)" : ""}</option>;
