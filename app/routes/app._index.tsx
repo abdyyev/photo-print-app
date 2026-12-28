@@ -289,6 +289,8 @@ export default function Masks() {
   const [saveAsFormat, setSaveAsFormat] = useState(false);
   const [filter, setFilter] = useState("");
   const [variantSearch, setVariantSearch] = useState("");
+  const [showSaved, setShowSaved] = useState(false);
+  const [showNotSaved, setShowNotSaved] = useState(false);
 
   const configuredSet = new Set(configured);
   const formatSet = new Set(formatConfigured);
@@ -302,10 +304,15 @@ export default function Masks() {
     ? missing.filter(item => item.products.some(product => product.toLowerCase().includes(filter.trim().toLowerCase())))
     : missing;
 
-  const visibleVariants = variantSearch.trim()
-    ? variants.nodes.filter(variant =>
-        `${variant.product.title} ${variant.title}`.toLowerCase().includes(variantSearch.trim().toLowerCase()))
-    : variants.nodes;
+  const visibleVariants = variants.nodes.filter(variant => {
+    const id = variant.id.split("/").pop() || "";
+    const saved = configuredSet.has(id) || formatSet.has(id);
+    if (showSaved && !saved) return false;
+    if (showNotSaved && saved) return false;
+    if (variantSearch.trim() &&
+        !`${variant.product.title} ${variant.title}`.toLowerCase().includes(variantSearch.trim().toLowerCase())) return false;
+    return true;
+  });
 
   return (
     <s-page heading="Photo print masks">
@@ -315,6 +322,16 @@ export default function Masks() {
           <p>
             <label htmlFor="variant-search">Search variants</label><br />
             <input id="variant-search" type="text" value={variantSearch} onChange={event => setVariantSearch(event.target.value)} placeholder="Product or variant name" />
+          </p>
+          <p>
+            <label>
+              <input type="checkbox" checked={showSaved} onChange={event => setShowSaved(event.target.checked)} />
+              {" "}Saved
+            </label>{" "}
+            <label>
+              <input type="checkbox" checked={showNotSaved} onChange={event => setShowNotSaved(event.target.checked)} />
+              {" "}Not saved
+            </label>
           </p>
           <p>
             <label htmlFor="variant">Product variant</label><br />
