@@ -11,7 +11,6 @@ import { resolveMask } from "../photo-print/resolve-mask.server";
 import { formatKeyFromOptions } from "../photo-print/format.server";
 
 const DAY = 24 * 60 * 60 * 1000;
-let uploadsInFlight = 0;
 
 function placementFrom(value: FormDataEntryValue | null) {
   if (typeof value !== "string" || value.length > 2000) throw new Response("Invalid placement.", { status: 400 });
@@ -41,21 +40,11 @@ function placementFrom(value: FormDataEntryValue | null) {
 export async function action({ request }: ActionFunctionArgs) {
   const { session } = await authenticate.public.appProxy(request);
   if (!session) throw new Response("App is not installed.", { status: 401 });
-  if (uploadsInFlight >= 1) {
-    return Response.json({ error: "Another photo is being processed. Please try again shortly." }, {
-      status: 503, headers: { "Retry-After": "5" },
-    });
-  }
-  uploadsInFlight++;
-  try {
-    return await handleUpload(request, session.shop, proxyCustomerId(request));
-  } finally {
-    uploadsInFlight--;
-  }
+  return handleUpload(request, session.shop, proxyCustomerId(request));
 }
 
 async function handleUpload(request: Request, shop: string, customerId: string | null) {
-  const form = await readForm(request, 54 * 1024 * 1024);
+  const form = await readForm(request, 108 * 1024 * 1024);
   const variantId = numericVariant(form.get("variant"));
   const maskVersion = form.get("maskVersion");
   const format = new URLSearchParams(String(form.get("format") || ""));
@@ -68,9 +57,9 @@ async function handleUpload(request: Request, shop: string, customerId: string |
   const original = form.get("original");
   const preview = form.get("preview");
   if (!(original instanceof File) || !(preview instanceof File) ||
-      original.size < 1 || original.size > 50 * 1024 * 1024 ||
+      original.size < 1 || original.size > 100 * 1024 * 1024 ||
       preview.size < 1 || preview.size > 3 * 1024 * 1024) {
-    return Response.json({ error: "Choose an image up to 50 MB." }, { status: 400 });
+    return Response.json({ error: "Choose an image up to 100 MB." }, { status: 400 });
   }
   const placement = placementFrom(form.get("placement"));
   const originalBytes = Buffer.from(await original.arrayBuffer());

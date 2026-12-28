@@ -231,8 +231,8 @@
       draw();
       updateControls();
       if (!file) return;
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 50 * 1024 * 1024 || !file.size) {
-        setStatus("Choose a JPEG, PNG, or WebP up to 50 MB.");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 100 * 1024 * 1024 || !file.size) {
+        setStatus("Choose a JPEG, PNG, or WebP up to 100 MB.");
         return;
       }
       const url = URL.createObjectURL(file);
