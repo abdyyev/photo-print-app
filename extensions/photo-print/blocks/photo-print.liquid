@@ -48,7 +48,7 @@
     <div data-preview-container>
       <canvas data-preview width="1200" height="1200" aria-label="Preview of your photo in the print mask"></canvas>
     </div>
-    <p class="pp-help">Drag to move, drag a corner to scale, round handle to rotate, scroll to zoom. Uncovered areas stay blank.</p>
+    <p class="pp-help">Drag to move, drag a corner to scale, round handle to rotate, scroll to zoom. Uncovered areas stay blank. Photos are kept for 30 days.</p>
     <label class="pp-label" for="pp-photo-{{ block.id }}">Choose or replace your photo</label>
     <div class="pp-upload">
       <input id="pp-photo-{{ block.id }}" data-photo type="file" accept="image/jpeg,image/png,image/webp">
@@ -60,13 +60,12 @@
     <input id="pp-rotation-{{ block.id }}" data-rotation type="range" min="-180" max="180" value="0" step="1" disabled>
     <button class="pp-reset" data-reset type="button" disabled>Reset position</button>
     <label class="pp-label" for="pp-wishes-{{ block.id }}">Special wishes</label>
-    <textarea id="pp-wishes-{{ block.id }}" data-w rows="3" maxlength="500" placeholder="Optional"></textarea>
+    <textarea id="pp-wishes-{{ block.id }}" data-w rows="2" maxlength="500" placeholder="Optional"></textarea>
     {% if block.settings.mode == 'standalone' %}
       <label class="pp-label" for="pp-quantity-{{ block.id }}">Quantity</label>
       <input id="pp-quantity-{{ block.id }}" data-quantity type="number" min="1" max="99" value="1">
       <button class="pp-add" data-add type="button" disabled>Add to cart</button>
     {% endif %}
-    <p class="pp-help">Photos are kept for 30 days.</p>
     <p data-status role="status" aria-live="polite"></p>
   </div>
   {%- endif -%}
